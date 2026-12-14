@@ -189,3 +189,17 @@ test("teams_setup refuses a count outside the presets", async () => {
   const { host } = setup();
   for (const count of [0, 4, "2"]) assert.equal((await host("teams_setup", { count, names: [] })).body.error, "invalid_count");
 });
+
+test("host-state shows one agent's conversation, or all of a team's in time order", async () => {
+  const { call, store } = setup();
+  const put = (agent, ts, text) =>
+    store.setJSON(`games/t1/msgs/a/${agent}/${String(ts).padStart(15, "0")}-abcdef`, { id: `${agent}/${ts}`, kind: "user", agent, by: "Mike", text, table: null, at: new Date(ts).toISOString() });
+  await put("paul", T0 + 2000, "deux");
+  await put("nova", T0 + 1000, "un");
+  await put("paul", T0 + 3000, "trois");
+  const one = (await call("GET", "host-state?team=a&agent=paul", undefined, "secret")).body.conversation;
+  assert.deepEqual(one.map((m) => m.text), ["deux", "trois"]);
+  const all = (await call("GET", "host-state?team=a&agent=*", undefined, "secret")).body.conversation;
+  assert.deepEqual(all.map((m) => m.text), ["un", "deux", "trois"]);
+  assert.equal((await call("GET", "host-state?team=a&agent=zz", undefined, "secret")).body.conversation, null);
+});

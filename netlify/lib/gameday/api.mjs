@@ -767,8 +767,14 @@ export function createApi({
       let conversation = null;
       const convTeam = url.searchParams.get("team");
       const convAgent = url.searchParams.get("agent");
-      if (convTeam && convAgent && TEAM_RE.test(convTeam) && game.agents.includes(convAgent)) {
-        conversation = (await readAll(k.agentMsgs(g, convTeam, convAgent))).map((r) => r.value);
+      if (convTeam && convAgent && TEAM_RE.test(convTeam) && (convAgent === "*" || game.agents.includes(convAgent))) {
+        // "*": every agent of the team, merged in time order
+        const ids = convAgent === "*" ? game.agents : [convAgent];
+        const lists = await Promise.all(ids.map((a) => readAll(k.agentMsgs(g, convTeam, a))));
+        conversation = lists
+          .flat()
+          .map((r) => r.value)
+          .sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
       }
 
       const roster = players.map((p) => p.value).sort((a, b) => (a.joinedAt < b.joinedAt ? -1 : 1));

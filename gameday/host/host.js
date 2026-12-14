@@ -305,85 +305,127 @@ function renderNote() {
   if (document.activeElement !== ui.noteArea && ui.noteArea.value !== (data.state.hostNote ?? "")) ui.noteArea.value = data.state.hostNote ?? "";
 }
 
-// Teams panel: rebuilt only when nothing in it has focus, so typing is never lost.
+// Teams panel: one compact row per team; « Modifier » opens its editor.
+// Rebuilt only when nothing in it has focus and no editor holds unsaved
+// edits, so typing is never lost.
 let teamsSig = "";
+const openTeams = new Set(); // team ids (or "new") whose editor is open
 function renderTeams() {
   // never rebuild under the host typing or picking; a focused button is fine
   if (ui.teams.contains(document.activeElement) && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
   // nor under unsaved edits: they would be lost
   if (ui.teams.querySelector(".gd-panel--dirty")) return;
-  const sig = JSON.stringify([data.teams, data.unassigned, data.state.teamsLocked]);
+  const sig = JSON.stringify([data.teams, data.unassigned, data.state.teamsLocked, [...openTeams]]);
   if (sig === teamsSig) return;
   teamsSig = sig;
-  const teamForm = (t) => {
+  const rerender = () => {
+    teamsSig = "";
+    renderTeams();
+  };
+  const teamEditor = (t) => {
     const name = h("input", { class: "gd-input", value: t?.name ?? "", maxlength: 40, "aria-label": "Nom de l'équipe", placeholder: "Nom de l'équipe" });
-    const color = h("select", { class: "gd-select", "aria-label": "Couleur" }, COLORS.map((c) => h("option", { value: c, selected: c === (t?.color ?? "accent") }, c)));
+    const color = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Couleur" }, COLORS.map((c) => h("option", { value: c, selected: c === (t?.color ?? "accent") }, c)));
     const roster = h("textarea", { class: "gd-textarea", rows: 3, "aria-label": "Prénoms prévus, un par ligne", placeholder: "Prénoms prévus, un par ligne" });
     roster.value = (t?.roster ?? []).join("\n");
     const saveBtn = h("button", { class: "gd-btn gd-btn--primary gd-btn--small", type: "button" }, t ? "Enregistrer" : "Créer l'équipe");
-    const panel = h("div", { class: "gd-panel", style: "margin-bottom:0.75rem" });
-    // Unsaved edits pause the panel's refresh (see renderTeams); « Annuler » drops them.
-    const dirty = h(
-      "span",
-      { class: "gd-small gd-dirty", hidden: true },
-      "Modifications non enregistrées ",
-      h("button", { class: "gd-btn gd-btn--small", type: "button", onclick: () => (panel.classList.remove("gd-panel--dirty"), (teamsSig = ""), renderTeams()) }, "Annuler"),
-    );
+    const panel = h("div", { class: "gd-teamedit" });
+    // Unsaved edits pause the panel's refresh (see above); « Annuler » drops them.
+    const dirty = h("span", { class: "gd-small gd-dirty", hidden: true }, "Modifications non enregistrées");
     const markDirty = () => {
       panel.classList.add("gd-panel--dirty");
       dirty.hidden = false;
     };
     for (const field of [name, color, roster]) field.addEventListener("input", markDirty);
     color.addEventListener("change", markDirty);
-    const save = async () => {
+    const cancel = h("button", { class: "gd-btn gd-btn--small", type: "button" }, "Fermer");
+    cancel.addEventListener("click", () => {
+      panel.classList.remove("gd-panel--dirty");
+      openTeams.delete(t?.id ?? "new");
+      rerender();
+    });
+    saveBtn.addEventListener("click", async () => {
       saveBtn.disabled = true;
       saveBtn.textContent = "Enregistrement…";
       const ok = await act("team_upsert", { ...(t ? { id: t.id } : {}), name: name.value, color: color.value, roster: roster.value.split("\n") });
       if (ok) {
         panel.classList.remove("gd-panel--dirty");
-        teamsSig = "";
-        renderTeams();
+        openTeams.delete(t?.id ?? "new");
+        rerender();
       } else {
         saveBtn.disabled = false;
         saveBtn.textContent = t ? "Enregistrer" : "Créer l'équipe";
       }
-    };
-    saveBtn.addEventListener("click", save);
-    panel.append(
+    });
+    // native append would print a null child as "null": drop the empty ones
+    const parts = [
       h("div", { class: "gd-row-actions" }, name, color),
       roster,
-      t
-        ? h(
-            "ul",
-            { class: "gd-feed" },
-            t.players.map((p) =>
-              h("li", {}, p.prenom, " ", moveSelect(p, t.id)),
-            ),
-          )
+      t?.players.length
+        ? h("ul", { class: "gd-feed", style: "margin-top:0.4rem" }, t.players.map((p) => h("li", { class: "gd-row-actions", style: "align-items:center" }, h("span", { style: "min-width:6rem" }, p.prenom), moveSelect(p, t.id))))
         : null,
       h(
         "div",
-        { class: "gd-row-actions", style: "margin-top:0.5rem" },
+        { class: "gd-row-actions", style: "margin-top:0.5rem;align-items:center" },
         saveBtn,
-        t ? h("button", { class: "gd-btn gd-btn--small", onclick: () => confirm(`Supprimer ${t.name} ?`) && act("team_delete", { id: t.id }) }, "Supprimer") : null,
+        cancel,
+        t ? h("button", { class: "gd-btn gd-btn--small", type: "button", onclick: () => confirm(`Supprimer ${t.name} ?`) && act("team_delete", { id: t.id }) }, "Supprimer") : null,
         dirty,
       ),
-    );
+    ];
+    panel.append(...parts.filter(Boolean));
     return panel;
   };
+  const teamRow = (t) => {
+    const open = openTeams.has(t.id);
+    const toggle = h("button", { class: "gd-btn gd-btn--small", type: "button", "aria-expanded": String(open) }, open ? "Fermer" : "Modifier");
+    toggle.addEventListener("click", () => {
+      if (open) openTeams.delete(t.id);
+      else openTeams.add(t.id);
+      rerender();
+    });
+    const expected = t.roster.filter((n) => !t.players.some((p) => p.prenom.toLowerCase() === n.toLowerCase()));
+    return h(
+      "li",
+      { class: `gd-teamrow${open ? " gd-teamrow--open" : ""}` },
+      h(
+        "div",
+        { class: "gd-teamrow__head" },
+        h("span", { class: "gd-dot", style: `background:${tokenColor(t.color)}` }),
+        h("b", {}, t.name),
+        h("span", { class: "gd-small" }, `${t.players.length} connecté${t.players.length > 1 ? "s" : ""}`),
+        toggle,
+      ),
+      h(
+        "p",
+        { class: "gd-chips" },
+        t.players.map((p) => h("span", { class: "gd-chip" }, p.prenom)),
+        expected.map((n) => h("span", { class: "gd-chip gd-chip--expected", title: "Prévu, pas encore connecté" }, n)),
+        !t.players.length && !expected.length ? h("span", { class: "gd-small" }, "Personne pour l'instant") : null,
+      ),
+      open ? teamEditor(t) : null,
+    );
+  };
+  const addOpen = openTeams.has("new");
+  const addBtn = h("button", { class: "gd-btn gd-btn--small", type: "button" }, addOpen ? "Fermer" : "+ Nouvelle équipe");
+  addBtn.addEventListener("click", () => {
+    if (addOpen) openTeams.delete("new");
+    else openTeams.add("new");
+    rerender();
+  });
   replace(
     ui.teams,
-    h("h2", {}, "Équipes"),
-    quickSetup(),
     h(
-      "p",
-      { class: "gd-row-actions" },
-      h("span", { class: "gd-muted" }, data.state.teamsLocked ? "Équipes verrouillées (vous pouvez encore déplacer un joueur)." : "Équipes ouvertes : les joueurs choisissent la leur."),
-      h("button", { class: "gd-btn gd-btn--small", onclick: () => act("lock_teams", { locked: !data.state.teamsLocked }) }, data.state.teamsLocked ? "Déverrouiller" : "Verrouiller les équipes"),
+      "div",
+      { class: "gd-panel__head" },
+      h("h2", {}, `Équipes (${data.teams.length})`),
+      h("button", { class: "gd-btn gd-btn--small", type: "button", onclick: () => act("lock_teams", { locked: !data.state.teamsLocked }) }, data.state.teamsLocked ? "🔒 Déverrouiller" : "Verrouiller"),
     ),
+    h("p", { class: "gd-small", style: "margin:0 0 0.5rem" }, data.state.teamsLocked ? "Équipes verrouillées : « Modifier » une équipe pour déplacer un joueur." : "Équipes ouvertes : les joueurs choisissent la leur. Les prénoms en pointillés sont prévus mais pas encore connectés."),
     data.unassigned.length ? h("p", { class: "gd-help" }, `Sans équipe : ${data.unassigned.map((p) => p.prenom).join(", ")}`) : null,
-    data.teams.map(teamForm),
-    teamForm(null),
+    h("ul", { class: "gd-teamrows" }, data.teams.map(teamRow)),
+    h("div", { class: "gd-row-actions", style: "margin-top:0.5rem" }, addBtn),
+    addOpen ? teamEditor(null) : null,
+    quickSetup(),
   );
 }
 
@@ -438,27 +480,48 @@ function moveSelect(player, current) {
   return sel;
 }
 
-function renderConversation() {
-  if (ui.conv.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
-  const teamSel = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Équipe" }, h("option", { value: "" }, "Équipe…"), data.teams.map((t) => h("option", { value: t.id, selected: t.id === conv.team }, t.name)));
-  const agentSel = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Agent" }, h("option", { value: "" }, "Agent…"), game.agents.map((a) => h("option", { value: a.id, selected: a.id === conv.agent }, a.name)));
+// Conversation viewer: the selects are built once and kept, so picking a
+// team or an agent is never undone by the next refresh.
+function buildConversation() {
+  ui.convTeam = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Équipe" });
+  ui.convAgent = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Agent" });
+  ui.convBox = h("div", { class: "gd-msgs gd-conv__msgs" });
   const onChange = () => {
-    conv = { team: teamSel.value, agent: agentSel.value };
+    conv = { team: ui.convTeam.value, agent: ui.convAgent.value };
+    replace(ui.convBox, h("p", { class: "gd-small" }, "Chargement…"));
     refresh();
   };
-  teamSel.addEventListener("change", onChange);
-  agentSel.addEventListener("change", onChange);
+  ui.convTeam.addEventListener("change", onChange);
+  ui.convAgent.addEventListener("change", onChange);
+  replace(ui.conv, h("div", { class: "gd-panel__head" }, h("h2", {}, "Conversations"), h("div", { class: "gd-row-actions" }, ui.convTeam, ui.convAgent)), ui.convBox);
+}
+
+let convOptionsSig = "";
+function renderConversation() {
+  // options: refreshed only when the lists change, never under an open menu
+  const sig = JSON.stringify([data.teams.map((t) => [t.id, t.name]), game.agents.map((a) => a.id)]);
+  if (sig !== convOptionsSig && document.activeElement !== ui.convTeam && document.activeElement !== ui.convAgent) {
+    convOptionsSig = sig;
+    if (!data.teams.some((t) => t.id === conv.team)) {
+      // start on the busiest team: that is where something is happening
+      const total = (id) => Object.values(data.messages?.[id] ?? {}).reduce((a, n) => a + n, 0);
+      conv.team = [...data.teams].sort((x, y) => total(y.id) - total(x.id))[0]?.id ?? "";
+    }
+    if (!conv.agent) conv.agent = "*";
+    replace(ui.convTeam, data.teams.length ? data.teams.map((t) => h("option", { value: t.id, selected: t.id === conv.team }, t.name)) : h("option", { value: "" }, "Aucune équipe"));
+    replace(ui.convAgent, h("option", { value: "*", selected: conv.agent === "*" }, "Tous les agents"), game.agents.map((a) => h("option", { value: a.id, selected: a.id === conv.agent }, a.name)));
+    ui.convTeam.value = conv.team;
+    ui.convAgent.value = conv.agent;
+    // the first refresh ran before a team was picked: fetch its messages now
+    if (conv.team && !data.conversation) queueMicrotask(refresh);
+  }
   const names = Object.fromEntries(game.agents.map((a) => [a.id, a.name]));
-  const list = data.conversation ?? [];
-  const oldBox = ui.conv.querySelector(".gd-msgs");
-  const keep = oldBox ? { top: oldBox.scrollTop, atBottom: oldBox.scrollHeight - oldBox.scrollTop - oldBox.clientHeight < 40 } : { atBottom: true };
-  replace(
-    ui.conv,
-    h("h2", {}, "Conversation"),
-    h("div", { class: "gd-row-actions" }, teamSel, agentSel),
-    h("div", { class: "gd-msgs", style: "max-height:28rem" }, list.length ? list.map((m) => messageNode(m, document, names)) : h("p", { class: "gd-small" }, conv.team && conv.agent ? "Aucun message." : "Choisissez une équipe et un agent.")),
-  );
-  const box = ui.conv.querySelector(".gd-msgs");
+  const all = conv.agent === "*";
+  // in « Tous les agents », a player's line says whom it was for
+  const list = (data.conversation ?? []).map((m) => (all && m.kind === "user" ? { ...m, by: `${m.by ?? "?"} → ${names[m.agent] ?? m.agent}` } : m));
+  const box = ui.convBox;
+  const keep = { top: box.scrollTop, atBottom: box.scrollHeight - box.scrollTop - box.clientHeight < 40 };
+  replace(box, list.length ? list.map((m) => messageNode(m, document, names)) : h("p", { class: "gd-small" }, conv.team ? "Aucun message pour l'instant." : "Créez une équipe pour suivre ses conversations."));
   box.scrollTop = keep.atBottom ? box.scrollHeight : keep.top;
 }
 
@@ -547,8 +610,16 @@ async function boot() {
     tools: h("section", { class: "gd-panel gd-controls" }),
   });
   buildNote();
+  buildConversation();
   renderTools();
-  replace(app, ui.head, ui.board, h("div", { class: "gd-grid" }, ui.note, ui.feed, ui.stats), h("div", { class: "gd-grid" }, ui.teams, ui.conv), ui.tools);
+  // main column: conversations then teams; side column: note, live feed, cost
+  replace(
+    app,
+    ui.head,
+    ui.board,
+    h("div", { class: "gd-host__main" }, h("div", { class: "gd-host__col" }, ui.conv, ui.teams), h("div", { class: "gd-host__col" }, ui.note, ui.feed, ui.stats)),
+    ui.tools,
+  );
   loop = pacedLoop({
     role: "host",
     table: GAMEDAY_DELAYS,
