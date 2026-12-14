@@ -29,3 +29,7 @@ test("no GameDay server module reads process.env", () => {
 test("gameday-data is never published", () => {
   assert.match(read("netlify.toml"), /from = "\/gameday-data\/\*"\s+to = "\/404"\s+status = 404\s+force = true/);
 });
+
+test("internal docs, which quote game answers, are never published", () => {
+  assert.match(read("netlify.toml"), /from = "\/docs\/\*"\s+to = "\/404"\s+status = 404\s+force = true/);
+});

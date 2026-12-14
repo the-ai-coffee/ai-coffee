@@ -54,6 +54,13 @@
   status = 404
   force = true
 
+# Internal docs (specs, plans, runbooks) quote GameDay answers: repo only.
+[[redirects]]
+  from = "/docs/*"
+  to = "/404"
+  status = 404
+  force = true
+
 [[redirects]]
   from = "/.superpowers/*"
   to = "/404"
