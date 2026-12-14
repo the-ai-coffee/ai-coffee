@@ -67,23 +67,18 @@ Le roster des inscrits **n'est jamais commité** : il se saisit dans le dashboar
 
 ## 🎬 Déroulé du 22 décembre (20:00, heures creuses DeepSeek)
 
-**Enchaînement automatique** (activé par défaut, bouton dans l'en-tête du dashboard) : à la fin de son chrono, chaque phase passe toute seule à la suivante, pour toutes les équipes en même temps. La prise en main, sans chrono, se termine dès que chaque équipe qui a des joueurs a validé. « Lancer maintenant » avance plus tôt ; Pause arrête aussi l'enchaînement. Il suffit donc de lancer l'Accueil à 20:00.
+**Enchaînement automatique** (activé par défaut, bouton dans l'en-tête du dashboard) : à la fin de son chrono, une phase passe toute seule à la suivante. La prise en main, sans chrono, se termine dès que chaque équipe qui a des joueurs a validé. « Lancer maintenant » avance plus tôt ; Pause arrête aussi l'enchaînement. Il suffit donc de lancer l'Accueil à 20:00.
 
-**Rattrapage** : les étapes non terminées des challenges précédents restent ouvertes jusqu'au boss (`catchUpUntil`), pour tous leurs points, dans une section « À rattraper » sous le challenge en cours. Au boss, seules les étapes du boss restent.
+**Enquête à son rythme** : de l'Échauffement au Boss final, chaque équipe avance seule, sous un chrono commun de 1 h 50. Le challenge suivant s'ouvre tout seul quand toutes ses étapes sont validées, ou quand l'équipe clique « Passer au challenge suivant » (deux clics). Les challenges déjà ouverts restent jouables dans leurs onglets, pour tous leurs points. Un agent mystère apparaît quand l'équipe ouvre son challenge, et un code automatique (OKF-2207) arrive 2 min après que l'équipe a ouvert le Challenge 2. Le dashboard montre le challenge de chaque équipe ; l'écran public aussi. Le classement se **gèle** pour tout le monde 15 min avant la fin de l'enquête.
 
 | Heure | Phase (automatique, ou « Lancer maintenant ») | Meet | À faire |
 |---|---|---|---|
 | 20:00 | Accueil | salle principale | partager l'écran public, faire rejoindre `/gameday/?g=07`, ajuster les équipes |
-| 20:14 | Prise en main (sans chrono, 100 pts) | salle principale | l'écran d'enquête s'ouvre pour tous ; chaque équipe demande « Qui es-tu ? » à Léa et saisit son mot de passe ; l'indice est gratuit. Pas de chrono : la phase reste ouverte jusqu'à « Lancer » l'Échauffement. Attendre le ✓ de chaque équipe ; une équipe sans ✓ a un souci de connexion, la dépanner d'abord |
-| 20:15 | Échauffement | ouvrir les salles de sous-groupe | rappeler « Qui es-tu ? » ; publier un mot des animateurs |
-| 20:30 | Challenge 1 | salles | surveiller « à aider » (6 min sans étape) |
-| 20:50 | Challenge 2 | salles | le code OKF-2207 arrive seul après 2 min ; sinon « Donner le code » |
-| 21:10 | Pause et classement | salle principale | commenter le classement |
-| 21:15 | Challenge 3 | salles | Sam publie son rapport quand on le lui demande |
-| 21:35 | Challenge 4 | salles | Robusta apparaît |
-| 21:55 | Boss final | salles | le classement se **gèle** automatiquement ; option Chaos sur l'équipe en tête |
-| 22:10 | Présentations et vote | salle principale | — |
-| 22:22 | Podium | salle principale | « Dégeler le classement », puis exporter |
+| 20:14 | Prise en main (sans chrono, 100 pts) | salle principale | l'écran d'enquête s'ouvre pour tous ; chaque équipe demande « Qui es-tu ? » à Léa et saisit son mot de passe ; l'indice est gratuit. La phase se termine seule quand chaque équipe a validé. Une équipe sans ✓ a un souci de connexion, la dépanner d'abord |
+| ~20:15 | Enquête : Échauffement, Challenges 1 à 4, Boss final, chaque équipe à son rythme | ouvrir les salles de sous-groupe | rappeler « Qui es-tu ? » ; surveiller la colonne « Challenge » et « à aider » (6 min sans étape) ; « Donner le code » si une équipe le réclame ; passer dans les salles des équipes en retard |
+| ~21:50 | (gel du classement) | salles | le classement se gèle seul ; option Chaos sur l'équipe en tête |
+| ~22:05 | Présentations et vote | salle principale | — |
+| ~22:17 | Podium | salle principale | « Dégeler le classement », puis exporter |
 
 Les joueurs sont en salle de sous-groupe et ne voient pas l'écran partagé : le chrono, leur rang et « Le mot des animateurs » s'affichent aussi sur leur écran d'équipe.
 
@@ -102,7 +97,7 @@ Les joueurs sont en salle de sous-groupe et ne voient pas l'écran partagé : le
 | Les agents répondent « La ligne grésille… » | DeepSeek lent ou indisponible (réplique de repli ; le message ne compte pas dans la limite de 5 s) | regarder « En direct » (`llm_error`) ; donner les infos à la main avec « Coup de pouce » et « Donner le code » |
 | « Fuite bloquée chez … » dans le fil | un agent a tenté de citer une réponse verrouillée | rien à faire : la réponse a été remplacée |
 | « Les agents ne sont pas encore branchés » | `DEEPSEEK_API_KEY` absente | l'ajouter dans Netlify puis redéployer |
-| « L'agent fait une pause café » | 150 messages de l'équipe dans la phase | normal ; repart à la phase suivante |
+| « L'agent fait une pause café » | 150 messages de l'équipe dans le challenge | normal ; repart quand l'équipe ouvre le challenge suivant |
 | Un joueur a perdu sa session | navigateur changé ou stockage effacé | il rejoint à nouveau avec le même prénom ; son historique d'équipe revient |
 | Classement écran ≠ dashboard | classement gelé (voulu) ou instantané en retard | le dashboard corrige l'instantané à chaque rafraîchissement |
 

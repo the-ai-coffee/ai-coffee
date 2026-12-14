@@ -92,3 +92,16 @@ export const runningAt = (phase, startedAt) => ({
   pausedAt: null,
   pausedTotalSec: 0,
 });
+
+/** The same game with c1 → boss played at each team's pace (one self-paced block). */
+export const pacedGame = {
+  ...game,
+  phases: [
+    { id: "lobby", label: "Accueil", durationSec: 600, scored: false },
+    { id: "c1", label: "Challenge 1", durationSec: 1200, scored: true, selfPaced: true },
+    { id: "c2", label: "Challenge 2", durationSec: 1200, scored: true, selfPaced: true },
+    { id: "c3", label: "Challenge 3", durationSec: 1200, scored: true, selfPaced: true },
+    { id: "boss", label: "Boss final", durationSec: 900, scored: true, selfPaced: true, freezeBoard: true },
+    { id: "podium", label: "Podium", durationSec: 0, scored: false },
+  ],
+};

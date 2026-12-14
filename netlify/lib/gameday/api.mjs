@@ -11,7 +11,8 @@ import { leakedStep } from "./guard.mjs";
 import { activeUnlocks, agentAvailable, detectUnlockCode, knowledgeFor } from "./knowledge.mjs";
 import { LlmError, usageUsd } from "./llm.mjs";
 import { HISTORY_LIMIT, buildPrompt, parseAgentOutput } from "./prompts.mjs";
-import { LOCK_MS, checkAnswer, hintCost, openSteps, teamScore } from "./steps.mjs";
+import { LOCK_MS, checkAnswer, hintCost, playableSteps, teamScore } from "./steps.mjs";
+import { blockDurationSec, blockOf, chapterOpening, freezeDueAt, teamView } from "./stages.mjs";
 import { renderTable } from "./tables.mjs";
 
 export const MAX_PLAYERS = 80;
@@ -173,11 +174,18 @@ export function createApi({
   async function readState(g, game, { checkDone = false } = {}) {
     const cur = await store.getWithMetadata(k.state(g), { type: "json" });
     const state = { ...INITIAL_STATE, ...(cur?.data ?? {}) };
-    if (!game || !state.autoAdvance || state.status !== "running") return state;
+    if (!game || state.status !== "running") return state;
     const nowMs = now();
     let next = state;
     for (let guard = 0; guard < game.phases.length && next.status === "running"; guard++) {
-      const index = game.phases.findIndex((p) => p.id === next.phase);
+      // a self-paced block freezes the board on time, before it ends
+      const freezeAt = freezeDueAt(game, next);
+      if (freezeAt !== null && next.frozenBoard === null && nowMs >= freezeAt) {
+        next = { ...next, frozenBoard: await liveBoard(g, game, await readTeams(g)), frozenAt: freezeAt };
+      }
+      if (!next.autoAdvance) break;
+      const block = blockOf(game, next.phase);
+      const index = game.phases.findIndex((p) => p.id === (block ? block.at(-1) : next.phase));
       const following = game.phases[index + 1];
       if (index < 0 || !following) break;
       let endAt;
@@ -207,13 +215,60 @@ export function createApi({
     return records.every((r) => steps.every((s) => r[s.id]?.status === "validated"));
   }
 
+  /**
+   * Opens a chapter of the self-paced block for a team (once: a second call
+   * is a no-op) and tells the public feed. Returns true when it opened it.
+   */
+  async function openChapter(g, game, t, state, chapterId, teamName) {
+    let opened = false;
+    await update(
+      k.flags(g, t),
+      (f) => {
+        const view = teamView(game, state, f);
+        if (view.next !== chapterId) return null; // already opened, or not the next one
+        opened = true;
+        return { ...f, chapters: { ...(f.chapters ?? {}), [chapterId]: chapterOpening(state, now()) } };
+      },
+      EMPTY_FLAGS,
+    );
+    if (opened) {
+      const label = game.phases.find((p) => p.id === chapterId)?.label ?? chapterId;
+      await addEvent(g, { type: "chapter", teamId: t, chapter: chapterId, text: `${teamName ?? "Une équipe"} ouvre « ${label.split(" : ")[0]} »` });
+    }
+    return opened;
+  }
+
+  /** The chapters of the block a team is in, for its screen: opened ones and their progress. */
+  function chaptersOf(game, view, records) {
+    const ids = view.phase ? blockOf(game, view.phase) : null;
+    if (!ids) return null;
+    return {
+      current: view.phase,
+      next: view.next,
+      list: ids.map((id) => {
+        const steps = game.steps.filter((s) => s.phase === id);
+        return {
+          id,
+          label: game.phases.find((p) => p.id === id).label,
+          opened: view.opened.includes(id),
+          done: steps.filter((s) => records[s.id]?.status === "validated").length,
+          total: steps.length,
+        };
+      }),
+    };
+  }
+
   /** The state once `phase` starts at `atMs`: shared by « Lancer » and the chain. */
   async function enterPhase(g, game, state, phase, atMs) {
+    // inside a self-paced block, the whole block starts: its first phase, its total length
+    const block = blockOf(game, phase.id);
+    if (block) phase = { ...game.phases.find((p) => p.id === block[0]), durationSec: blockDurationSec(game, phase.id) };
     const next = { ...state, ...startPhase(phase, atMs) };
     if (phase.durationSec === 0) next.status = "ended";
     // Leaving the first phase (the lobby) fixes the teams; the host can still move players.
     if (game.phases.indexOf(phase) > 0) next.teamsLocked = true;
-    if (phase.freezeBoard && state.frozenBoard === null) {
+    // a block freezes the board later, on time (see freezeDueAt)
+    if (!block && phase.freezeBoard && state.frozenBoard === null) {
       next.frozenBoard = await liveBoard(g, game, await readTeams(g));
       next.frozenAt = atMs;
     }
@@ -320,14 +375,16 @@ export function createApi({
   /** Teams the host should look at: stuck in the running phase, or still missing a timed unlock. */
   function helpList({ game, state, teams, records, flags, nowMs }) {
     if (state.status !== "running" && state.status !== "paused") return [];
-    const phase = game.phases.find((p) => p.id === state.phase);
-    if (!phase) return [];
+    if (!game.phases.some((p) => p.id === state.phase)) return [];
     const out = [];
-    const phaseSteps = game.steps.filter((s) => s.phase === phase.id);
-    const stuck = phase.scored && phaseSteps.length > 0 && elapsedSec(state, nowMs) >= STUCK_SEC;
     teams.forEach((team, i) => {
+      // each team at its own position: in a block, its current chapter and its clock
+      const view = teamView(game, state, flags[i]);
+      const phase = game.phases.find((p) => p.id === view.phase);
+      const phaseSteps = game.steps.filter((s) => s.phase === phase.id);
+      const stuck = phase.scored && phaseSteps.length > 0 && elapsedSec(view, nowMs) >= STUCK_SEC;
       if (stuck && !phaseSteps.some((s) => records[i][s.id]?.status === "validated")) out.push({ teamId: team.id, reason: "stuck" });
-      const unlocks = activeUnlocks({ game, flags: flags[i], records: records[i], state, nowMs });
+      const unlocks = activeUnlocks({ game, flags: flags[i], records: records[i], state: view, nowMs });
       for (const [id, unlock] of Object.entries(game.unlocks ?? {})) {
         if (unlock.auto?.phase === phase.id && !unlocks.has(id)) out.push({ teamId: team.id, reason: `unlock:${id}` });
       }
@@ -544,12 +601,13 @@ export function createApi({
       const messages = (await Promise.all(fresh.map((m) => getJSON(m.key)))).filter(Boolean).map(publicMessage);
       const cursor = fresh.reduce((max, m) => (m.suffix > max ? m.suffix : max), since);
 
+      const view = teamView(game, state, flags);
       const untilOf = (rows, agent) => rows.find((r) => r.rest === agent)?.value.until ?? 0;
       const introduced = flags?.introduced ?? [];
       // An agent that has not arrived yet is a mystery: its arrival is a surprise,
       // so neither its id nor its name, colour or mood leave the server.
       const agents = game.agents.map(content.agent).filter(Boolean).map((a, i) => {
-        const available = state.phase !== null && agentAvailable(game, a, state.phase);
+        const available = view.phase !== null && agentAvailable(game, a, view.phase);
         if (!available) {
           return { id: `mystery-${i + 1}`, name: null, mystery: true, available: false, availableFrom: a.availableFrom ?? null, introduced: false, mutedUntil: null, typing: false };
         }
@@ -568,12 +626,11 @@ export function createApi({
         return entry;
       });
 
-      const steps = (state.phase === null ? [] : openSteps(game, state.phase, records)).map((s) => {
+      const steps = playableSteps(game, view.opened, records).map((s) => {
         const r = records[s.id] ?? FRESH_RECORD;
         return {
           id: s.id,
           phase: s.phase,
-          late: s.late, // an earlier phase's step, still open for catch-up
           question: s.question,
           points: s.points,
           status: r.status,
@@ -596,6 +653,8 @@ export function createApi({
         },
         me: { prenom: player.prenom },
         state: publicState(state, nowMs),
+        // the team's own position: in a self-paced block, the chapters it opened
+        chapters: chaptersOf(game, view, records),
         agents,
         steps,
         messages,
@@ -610,13 +669,14 @@ export function createApi({
       const state = await readState(g, game);
       const phase = game.phases.find((p) => p.id === state.phase);
       if (!phase?.scored || !isOpen(state, now())) throw new HttpError(409, "phase_closed");
+      const view = teamView(game, state, await getJSON(k.flags(g, t)));
       const step = game.steps.find((s) => s.id === body.stepId);
       if (!step) throw new HttpError(404, "unknown_step");
       if (typeof body.value !== "string" || body.value.length > MAX_ANSWER) throw new HttpError(400, "invalid_value");
 
       for (let attempt = 0; attempt < 3; attempt++) {
         const [cur, records] = await Promise.all([store.getWithMetadata(k.step(g, t, step.id), { type: "json" }), readRecords(g, t)]);
-        if (!openSteps(game, state.phase, records).some((s) => s.id === step.id)) throw new HttpError(403, "step_not_visible");
+        if (!playableSteps(game, view.opened, records).some((s) => s.id === step.id)) throw new HttpError(403, "step_not_visible");
         const record = cur?.data ?? { ...FRESH_RECORD };
         const out = checkAnswer({ game, step, value: body.value, record, records, nowMs: now(), by: player.prenom });
         const respond = () => ({
@@ -650,10 +710,31 @@ export function createApi({
           const team = await getJSON(k.team(g, t));
           await addEvent(g, { type: "validated", teamId: t, stepId: step.id, points: step.points, text: `${team?.name ?? "Une équipe"} valide une étape (+${step.points})` });
           await refreshBoard(g, game);
+          // the whole chapter done: the next one opens on its own
+          const done = { ...records, [step.id]: out.record };
+          if (view.next && step.phase === view.phase && game.steps.filter((s) => s.phase === view.phase).every((s) => done[s.id]?.status === "validated")) {
+            await openChapter(g, game, t, state, view.next, team?.name);
+          }
         }
         return respond();
       }
       throw new HttpError(409, "busy");
+    },
+
+    // « Passer au suivant »: in a self-paced block, a team opens its next
+    // chapter before finishing the current one. Earlier chapters stay open.
+    async "POST advance"({ g, game, req }) {
+      const body = await readBody(req);
+      const player = await requirePlayer(g, body.pid);
+      const t = player.teamId;
+      const state = await readState(g, game);
+      if (!isOpen(state, now())) throw new HttpError(409, "phase_closed");
+      const view = teamView(game, state, await getJSON(k.flags(g, t)));
+      if (!view.next) throw new HttpError(409, "no_next_chapter");
+      if (body.chapter !== view.next) throw new HttpError(409, "stale_chapter");
+      const team = await getJSON(k.team(g, t));
+      await openChapter(g, game, t, state, view.next, team?.name);
+      return { chapter: view.next };
     },
 
     // A paid hint: the team pays hintCost(step) once, and every teammate then
@@ -668,9 +749,10 @@ export function createApi({
       const state = await readState(g, game);
       const phase = game.phases.find((p) => p.id === state.phase);
       if (!phase?.scored || !isOpen(state, now())) throw new HttpError(409, "phase_closed");
+      const view = teamView(game, state, await getJSON(k.flags(g, t)));
       for (let attempt = 0; attempt < 3; attempt++) {
         const [cur, records] = await Promise.all([store.getWithMetadata(k.step(g, t, step.id), { type: "json" }), readRecords(g, t)]);
-        if (!openSteps(game, state.phase, records).some((s) => s.id === step.id)) throw new HttpError(403, "step_not_visible");
+        if (!playableSteps(game, view.opened, records).some((s) => s.id === step.id)) throw new HttpError(403, "step_not_visible");
         const record = cur?.data ?? { ...FRESH_RECORD };
         const reply = (charged) => ({ hint: step.hint, cost: hintCost(step), charged });
         if (record.hintUsed) return reply(false);
@@ -697,8 +779,10 @@ export function createApi({
       const state = await readState(g, game);
       const nowMs = now();
       if (!isOpen(state, nowMs)) throw new HttpError(409, "phase_closed");
-      if (!agentAvailable(game, agent, state.phase)) throw new HttpError(403, "agent_unavailable");
-      const [mute, quota] = await Promise.all([getJSON(k.mute(g, t, agent.id)), store.list({ prefix: k.counts(g, t, state.phase) })]);
+      // the team's own position: chapter, its clock for timed unlocks, its quota
+      const view = teamView(game, state, await getJSON(k.flags(g, t)));
+      if (!agentAvailable(game, agent, view.phase)) throw new HttpError(403, "agent_unavailable");
+      const [mute, quota] = await Promise.all([getJSON(k.mute(g, t, agent.id)), store.list({ prefix: k.counts(g, t, view.phase) })]);
       if ((mute?.until ?? 0) > nowMs) throw new HttpError(423, "agent_muted");
       if (quota.blobs.length >= PHASE_QUOTA) throw new HttpError(429, "phase_quota");
 
@@ -739,7 +823,7 @@ export function createApi({
       await store.setJSON(typingKey, { until: nowMs + TYPING_MS });
       try {
         const records = await readRecords(g, t);
-        const unlocks = activeUnlocks({ game, flags, records, state, nowMs });
+        const unlocks = activeUnlocks({ game, flags, records, state: view, nowMs });
         const knowledge = knowledgeFor({ agent, unlocks, records });
         // the last keys are enough: buildPrompt keeps 20 turns once hints are dropped
         const { blobs } = await store.list({ prefix: k.agentMsgs(g, t, agent.id) });
@@ -776,7 +860,7 @@ export function createApi({
           // knowledge already keeps their answers with their holders, and
           // guarding common words ("espresso", "Gina") all game would mute
           // every agent for a team that is behind.
-          const leak = leakedStep({ game, text: parsed.reply, agentId: agent.id, records, phase: state.phase });
+          const leak = leakedStep({ game, text: parsed.reply, agentId: agent.id, records, phase: view.phase });
           if (leak) {
             await addEvent(g, { type: "leak", teamId: t, agent: agent.id, stepId: leak, text: `Fuite bloquée chez ${agent.name}` });
             reply = { kind: "fallback", agent: agent.id, text: fallbackText() };
@@ -786,7 +870,7 @@ export function createApi({
         }
         // strictly after the question, so the pair keeps its order even within one millisecond
         const stored = await writeMessage(g, t, reply, Math.max(now(), Date.parse(asked.at) + 1));
-        await store.setJSON(k.count(g, t, state.phase, keySuffix(now())), {});
+        await store.setJSON(k.count(g, t, view.phase, keySuffix(now())), {});
         return { message: publicMessage(stored) };
       } finally {
         await store.delete(typingKey);
@@ -795,13 +879,21 @@ export function createApi({
 
     async "GET screen-state"({ g, game }) {
       const [state, board, events] = await Promise.all([readState(g, game, { checkDone: true }), getJSON(k.board(g)), readEvents(g, 40)]);
+      // in a self-paced block, the chapter each team is in (not while the board is frozen)
+      let chapters = {};
+      if (blockOf(game, state.phase) && state.frozenBoard === null) {
+        const teams = await readTeams(g);
+        const flags = await Promise.all(teams.map((t) => getJSON(k.flags(g, t.id))));
+        chapters = Object.fromEntries(teams.map((t, i) => [t.id, teamView(game, state, flags[i]).phase]));
+      }
       return {
         state: publicState(state, now()),
+        chapters,
         board: state.frozenBoard ?? board ?? [],
         // only score events: leaks and LLM errors are for the host; while
         // frozen, later points would give the hidden ranking away
         events: events
-          .filter((e) => e.type === "validated")
+          .filter((e) => e.type === "validated" || e.type === "chapter")
           .filter((e) => state.frozenBoard === null || Date.parse(e.at) < (state.frozenAt ?? 0))
           .slice(-EVENTS_ON_SCREEN)
           .map(({ at, type, teamId, points, text }) => ({ at, type, teamId, points, text })),
@@ -845,9 +937,11 @@ export function createApi({
       const roster = players.map((p) => p.value).sort((a, b) => (a.joinedAt < b.joinedAt ? -1 : 1));
       return {
         state: { ...publicState(state, nowMs), ...state },
-        teams: teams.map((t) => ({
+        teams: teams.map((t, i) => ({
           ...t,
           players: roster.filter((p) => p.teamId === t.id).map(({ pid, prenom, joinedAt }) => ({ pid, prenom, joinedAt })),
+          // where the team is: its chapter in a self-paced block, else the phase
+          chapter: teamView(game, state, flags[i]).phase,
         })),
         unassigned: roster.filter((p) => !teams.some((t) => t.id === p.teamId)).map(({ pid, prenom, teamId }) => ({ pid, prenom, teamId })),
         steps: game.steps,
@@ -856,7 +950,7 @@ export function createApi({
         agents: game.agents.map(content.agent).filter(Boolean).map(({ id, name, mood, color, availableFrom }) => ({ id, name, mood, color, availableFrom })),
         records: Object.fromEntries(teams.map((t, i) => [t.id, records[i]])),
         unlocks: Object.fromEntries(
-          teams.map((t, i) => [t.id, [...activeUnlocks({ game, flags: flags[i], records: records[i], state, nowMs })]]),
+          teams.map((t, i) => [t.id, [...activeUnlocks({ game, flags: flags[i], records: records[i], state: teamView(game, state, flags[i]), nowMs })]]),
         ),
         board,
         toHelp: helpList({ game, state, teams, records, flags, nowMs }),

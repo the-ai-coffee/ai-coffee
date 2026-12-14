@@ -63,16 +63,3 @@ test("teamScore sums the points of validated steps only", () => {
   assert.equal(teamScore(game, { "c1.5": validated(), "c2.1": fresh(), "boss.2": validated() }), 300);
   assert.equal(teamScore(game, { ghost: validated() }), 0);
 });
-
-test("openSteps adds the unfinished steps of earlier phases until catchUpUntil", async () => {
-  const { openSteps } = await import("../../netlify/lib/gameday/steps.mjs");
-  const g = { ...game, catchUpUntil: "boss" };
-  // in c3: c1.5 and c2.1 are still to catch up, current steps first
-  assert.deepEqual(openSteps(g, "c3", {}).map((s) => [s.id, s.late]), [["c3.1", false], ["c3.2", false], ["c1.5", true], ["c2.1", true]]);
-  // a validated earlier step is no longer listed
-  assert.deepEqual(openSteps(g, "c3", { "c1.5": validated("OKF-2207") }).map((s) => s.id), ["c3.1", "c3.2", "c2.1"]);
-  // from catchUpUntil on, only the current phase
-  assert.deepEqual(openSteps(g, "boss", {}).map((s) => s.id), ["boss.1"]);
-  // without catchUpUntil: the current phase only, as before
-  assert.deepEqual(openSteps(game, "c3", {}).map((s) => s.id), ["c3.1", "c3.2"]);
-});

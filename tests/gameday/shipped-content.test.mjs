@@ -23,7 +23,6 @@ test("the public projection of 07 holds no answer, persona or dataset", () => {
 test("game 07 opens with a one-minute, 100-point warm-up with Léa alone and a free hint", () => {
   const g = games["07"];
   assert.deepEqual(g.phases.slice(0, 2).map((p) => [p.id, p.durationSec, p.scored]), [["lobby", 840, false], ["ready", null, true]]);
-  assert.equal(g.catchUpUntil, "boss", "earlier challenges stay open until the boss");
   const ready = g.steps.filter((s) => s.phase === "ready");
   assert.deepEqual(ready.map((s) => [s.id, s.points, s.holder, s.hintCost]), [["ready.1", 100, "lea", 0]]);
   const available = g.agents.filter((id) => agentAvailable(g, agents[id], "ready"));

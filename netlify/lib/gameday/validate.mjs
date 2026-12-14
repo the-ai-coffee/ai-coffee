@@ -23,9 +23,10 @@ export function validateGame(game, agents) {
   for (const p of game.phases ?? []) {
     if (phaseIds.has(p.id)) err(`Phase en double : ${p.id}`);
     phaseIds.add(p.id);
+    // a self-paced phase is a chapter of a block: scored, with a real length
+    if (p.selfPaced && (!p.scored || !Number.isInteger(p.durationSec) || p.durationSec <= 0)) err(`Phase ${p.id} : une phase à son rythme doit être notée et durer plus de 0 s`);
   }
   const phase = (id) => game.phases.find((p) => p.id === id);
-  if (game.catchUpUntil !== undefined && !phaseIds.has(game.catchUpUntil)) err(`catchUpUntil : phase ${game.catchUpUntil} inconnue`);
 
   // agents
   for (const id of game.agents ?? []) {

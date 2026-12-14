@@ -121,6 +121,6 @@ test("team presets: valid ids, names and colours, no answer in a name", () => {
   assert.deepEqual(errorsAfter((g) => delete g.teamPresets), []);
 });
 
-test("catchUpUntil must name a phase", () => {
-  expectError((g) => (g.catchUpUntil = "zz"), /catchUpUntil : phase zz inconnue/);
+test("a self-paced phase is scored and timed", () => {
+  expectError((g) => Object.assign(g.phases[1], { selfPaced: true, durationSec: null }), /à son rythme doit être notée/);
 });

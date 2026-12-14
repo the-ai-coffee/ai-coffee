@@ -44,6 +44,8 @@ let cursor = "";
 let polledAt = 0;
 let selected = null; // agent id shown in the chat
 let tab = "chat";
+let chapterTab = null; // chapter shown in the steps panel (self-paced block)
+let lastChapter = null; // the team's current chapter at the previous poll
 let sendBlockedUntil = 0;
 let sending = false;
 const conversations = new Map(); // agent → Map(id → message)
@@ -281,7 +283,11 @@ function renderHeader() {
   replace(ui.team, h("span", { class: "gd-dot", style: `background:${tokenColor(team.color)}` }), team.name);
   replace(ui.rank, h("b", {}, state.frozen ? "gelé" : team.rank ? `${team.rank}${team.rank === 1 ? "er" : "e"}` : "–"), h("span", {}, "rang"));
   replace(ui.score, h("b", {}, String(team.score)), h("span", {}, "points"));
-  ui.phase.textContent = state.phase ? (phaseOf(state.phase)?.label ?? "") : "Accueil : la partie va commencer";
+  ui.phase.textContent = ts.chapters
+    ? `${phaseOf(ts.chapters.current)?.label ?? ""} · à votre rythme`
+    : state.phase
+      ? (phaseOf(state.phase)?.label ?? "")
+      : "Accueil : la partie va commencer";
   ui.note.textContent = state.hostNote ?? "";
   renderClock();
 }
@@ -437,7 +443,6 @@ function stepCard(s) {
   const cls = `gd-card${s.status === "validated" ? " gd-card--done" : locked ? " gd-card--locked" : ""}${flash.kind ? ` gd-card--${flash.kind}` : ""}`;
   const head = [
     h("span", { class: "gd-card__pts" }, `${s.points} pts`),
-    s.late ? h("span", { class: "gd-card__phase" }, (phaseOf(s.phase)?.label ?? "").split(" : ")[0]) : null,
     h("p", { class: "gd-card__q" }, s.question),
   ];
   if (s.status === "validated") {
@@ -520,19 +525,74 @@ function renderSteps() {
     replace(ui.steps, title, h("p", { class: "gd-small" }, state.status === "ended" ? "Partie terminée : regardez l'écran partagé pour le podium." : "Les étapes apparaissent au lancement de chaque challenge."));
     return;
   }
-  const now = steps.filter((s) => !s.late);
-  const late = steps.filter((s) => s.late);
+  if (!ts.chapters) return void replace(ui.steps, title, steps.map(stepCard));
+  // self-paced: one tab per chapter; the team plays any opened one
+  const { list, current, next } = ts.chapters;
+  if (!chapterTab || !list.some((c) => c.id === chapterTab && c.opened)) chapterTab = current;
+  const short = (label) => label.split(" : ")[0];
+  const tabs = h(
+    "div",
+    { class: "gd-chapters", role: "tablist", "aria-label": "Challenges" },
+    list.map((c) =>
+      h(
+        "button",
+        {
+          role: "tab",
+          type: "button",
+          class: `gd-chapter${c.id === current ? " gd-chapter--current" : ""}${c.total && c.done === c.total ? " gd-chapter--done" : ""}`,
+          "aria-selected": String(c.id === chapterTab),
+          disabled: !c.opened,
+          title: c.label,
+          onclick: () => {
+            chapterTab = c.id;
+            renderSteps();
+          },
+        },
+        c.opened ? `${short(c.label)} ${c.done}/${c.total}` : `🔒 ${short(c.label)}`,
+      ),
+    ),
+  );
+  const shown = list.find((c) => c.id === chapterTab);
   replace(
     ui.steps,
     title,
-    now.map(stepCard),
-    late.length
-      ? [
-          h("h3", { class: "gd-steps__late" }, "À rattraper"),
-          h("p", { class: "gd-small" }, "Les étapes non terminées des challenges précédents restent ouvertes jusqu'au boss final, pour tous leurs points."),
-          late.map(stepCard),
-        ]
-      : null,
+    tabs,
+    h("p", { class: "gd-chapter__label" }, shown.label),
+    steps.filter((s) => s.phase === chapterTab).map(stepCard),
+    chapterTab === current && next ? advanceBlock(list.find((c) => c.id === next)) : null,
+    chapterTab !== current ? h("p", { class: "gd-small" }, "Challenge précédent : ses étapes rapportent toujours tous leurs points.") : null,
+  );
+}
+
+// « Passer au suivant »: two clicks, like a paid hint, so nobody skips by accident.
+let advanceArmedUntil = 0;
+let advancing = false;
+function advanceBlock(nextChapter) {
+  const armed = advanceArmedUntil > Date.now();
+  const btn = h("button", { class: `gd-btn gd-btn--small${armed ? " gd-btn--armed" : ""}`, type: "button", disabled: advancing }, armed ? `Confirmer : ouvrir « ${nextChapter.label.split(" : ")[0]} »` : `Passer au challenge suivant`);
+  btn.addEventListener("click", async () => {
+    if (advanceArmedUntil <= Date.now()) {
+      advanceArmedUntil = Date.now() + HINT_CONFIRM_MS;
+      renderSteps();
+      setTimeout(() => ui && renderSteps(), HINT_CONFIRM_MS + 50);
+      return;
+    }
+    advanceArmedUntil = 0;
+    advancing = true;
+    try {
+      await api.advance(g, me.pid, nextChapter.id);
+    } catch (ex) {
+      if (ex.code !== "stale_chapter") ui.chatError.textContent = errorText(ex);
+    } finally {
+      advancing = false;
+      loop?.wake();
+    }
+  });
+  return h(
+    "div",
+    { class: "gd-advance" },
+    btn,
+    h("p", { class: "gd-small" }, "Bloqués ? Ouvrez le challenge suivant : celui-ci reste ouvert et vous pourrez y revenir. Il s'ouvre aussi tout seul quand toutes ses étapes sont validées."),
   );
 }
 
@@ -577,6 +637,11 @@ async function tick() {
     cursor = next.cursor || cursor;
     ts = next;
     trackArrivals();
+    // a newly opened chapter takes the steps panel
+    if (ts.chapters && ts.chapters.current !== lastChapter) {
+      if (lastChapter !== null) chapterTab = ts.chapters.current;
+      lastChapter = ts.chapters.current;
+    }
     if (isWaiting(ts.state)) renderWait();
     else {
       if (!ui) buildGameView();
@@ -627,7 +692,7 @@ function startGame() {
     table: GAMEDAY_DELAYS,
     tick,
     status: () => (ts?.agents.some((a) => a.typing) ? "typing" : (ts?.state.status ?? "lobby")),
-    signature: () => `${cursor}|${ts?.state.phase}|${ts?.state.status}|${ts?.team.score}`,
+    signature: () => `${cursor}|${ts?.state.phase}|${ts?.chapters?.current}|${ts?.state.status}|${ts?.team.score}`,
     onPause: () => {
       const line = ui?.chatError ?? wait?.error;
       if (line) line.textContent = "En pause faute d'activité : touchez l'écran pour reprendre.";

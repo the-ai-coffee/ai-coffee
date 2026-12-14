@@ -4,7 +4,7 @@ import gameRegistry from "../../../gameday-data/games/index.mjs";
 // Access to the private GameDay content and its public projections.
 // Allowlists, not denylists: a new secret field can never leak by default.
 
-const PUBLIC_PHASE_FIELDS = ["id", "label", "durationSec", "scored"];
+const PUBLIC_PHASE_FIELDS = ["id", "label", "durationSec", "scored", "selfPaced"];
 // `role` is left out on purpose: an agent reveals it when it introduces itself.
 const pick = (obj, fields) => Object.fromEntries(fields.filter((f) => f in obj).map((f) => [f, obj[f]]));
 

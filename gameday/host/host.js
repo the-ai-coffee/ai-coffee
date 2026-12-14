@@ -49,6 +49,8 @@ let loop = null;
 const ui = {};
 
 const phaseOf = (id) => game.phases.find((p) => p.id === id);
+const BLOCK_TITLE = "Enquête : chaque équipe à son rythme";
+const short = (label) => (label ?? "").split(" : ")[0];
 const agentName = (id) => game.agents.find((a) => a.id === id)?.name ?? id;
 const teamName = (id) => data?.teams.find((t) => t.id === id)?.name ?? id;
 
@@ -126,7 +128,9 @@ const pickingIn = (region) => region.contains(document.activeElement) && documen
 function renderHead() {
   if (pickingIn(ui.head)) return;
   const st = data.state;
-  const idx = game.phases.findIndex((p) => p.id === st.phase);
+  let idx = game.phases.findIndex((p) => p.id === st.phase);
+  // a self-paced block hands over to the phase after its last chapter
+  if (game.phases[idx]?.selfPaced) while (game.phases[idx + 1]?.selfPaced) idx += 1;
   const next = game.phases[idx + 1];
   const auto = st.autoAdvance !== false;
   const phasePick = h(
@@ -141,7 +145,7 @@ function renderHead() {
   });
   replace(
     ui.head,
-    h("h1", { class: "gd-title", style: "margin:0" }, st.phase ? phaseOf(st.phase)?.label : "Avant la partie"),
+    h("h1", { class: "gd-title", style: "margin:0" }, st.phase ? (phaseOf(st.phase)?.selfPaced ? BLOCK_TITLE : phaseOf(st.phase)?.label) : "Avant la partie"),
     h("span", { class: "gd-muted" }, STATUS_LABEL[st.status] ?? st.status),
     ui.clock,
     h(
@@ -182,9 +186,75 @@ function toggleProjection() {
 
 // ---------- board ----------
 
+// Self-paced block: each team is in its own chapter, so one row per team
+// shows that chapter and its steps; the answers of every chapter sit below.
+function renderPacedBoard() {
+  const st = data.state;
+  const rankOf = Object.fromEntries(data.board.map((r) => [r.teamId, r]));
+  const block = game.phases.filter((p) => p.selfPaced).map((p) => p.id);
+  const blockSteps = data.steps.filter((s) => block.includes(s.phase));
+  const mark = (r) => (r?.status === "validated" ? "✓" : r?.attempts ? "✗" : "·") + (r?.hintUsed ? "💡" : "");
+  const rows = data.board.map((row) => {
+    const team = data.teams.find((t) => t.id === row.teamId);
+    const rec = data.records[row.teamId] ?? {};
+    const chapter = team?.chapter;
+    const steps = data.steps.filter((s) => s.phase === chapter);
+    const done = steps.filter((s) => rec[s.id]?.status === "validated").length;
+    const total = blockSteps.filter((s) => rec[s.id]?.status === "validated").length;
+    const help = data.toHelp.filter((x) => x.teamId === row.teamId);
+    const open = steps.find((s) => rec[s.id]?.status !== "validated" && (!s.after || rec[s.after]?.status === "validated"));
+    const unlocked = data.unlocks[row.teamId] ?? [];
+    return h(
+      "tr",
+      {},
+      h("td", {}, String(rankOf[row.teamId]?.rank ?? "–")),
+      h("td", {}, h("span", { class: "gd-dot", style: `background:${tokenColor(team?.color)}` }), " ", row.name),
+      h("td", {}, String(row.score)),
+      h("td", {}, short(phaseOf(chapter)?.label)),
+      h(
+        "td",
+        { class: "gd-marks" },
+        steps.map((s) => {
+          const r = rec[s.id];
+          const base = r?.status === "validated" ? `${r.by ?? ""} · ${r.value ?? ""}` : r?.attempts ? `${r.attempts} essai(s)` : "à faire";
+          return h("span", { class: r?.status === "validated" ? "gd-cell-ok" : "gd-cell-todo", title: `${s.id} : ${s.question} (${base})` }, mark(r));
+        }),
+        ` ${done}/${steps.length}`,
+      ),
+      h("td", {}, `${total}/${blockSteps.length}`, help.length ? h("span", { class: "gd-help" }, ` · à aider (${help.map((x) => (x.reason === "stuck" ? "bloquée" : "code manquant")).join(", ")})`) : null),
+      h(
+        "td",
+        { class: "gd-controls" },
+        h(
+          "div",
+          { class: "gd-row-actions" },
+          Object.entries(data.unlockDefs)
+            .filter(([id, u]) => u.code && !unlocked.includes(id))
+            .map(([id, u]) => h("button", { class: "gd-btn gd-btn--small", onclick: () => act("unlock", { teamId: row.teamId, unlockId: id }) }, `Donner le code ${u.code}`)),
+          open ? h("button", { class: "gd-btn gd-btn--small", onclick: () => act("hint", { teamId: row.teamId, stepId: open.id }) }, `Coup de pouce ${open.id}`) : null,
+          chaosSelect(row.teamId),
+        ),
+      ),
+    );
+  });
+  const head = h("tr", {}, ["Rang", "Équipe", "Score", "Challenge", "Ses étapes", "Enquête"].map((t) => h("th", {}, t)), h("th", { class: "gd-controls" }, "Actions"));
+  const answers = h(
+    "details",
+    { class: "gd-secret", style: "margin-top:0.5rem" },
+    h("summary", {}, "Réponses de l'enquête"),
+    h(
+      "ul",
+      { class: "gd-feed" },
+      blockSteps.map((s) => h("li", {}, h("b", {}, `${s.id} `), `${s.question} → `, s.accept ? s.accept[0] : `ensemble ${s.set}`)),
+    ),
+  );
+  replace(ui.board, h("h2", {}, st.frozen ? "Classement live (gelé pour les joueurs)" : "Classement live"), h("table", { class: "gd-table" }, h("thead", {}, head), h("tbody", {}, rows)), answers);
+}
+
 function renderBoard() {
   if (pickingIn(ui.board)) return;
   const st = data.state;
+  if (phaseOf(st.phase)?.selfPaced) return renderPacedBoard();
   const steps = data.steps.filter((s) => s.phase === st.phase);
   const rankOf = Object.fromEntries(data.board.map((r) => [r.teamId, r]));
   const helpOf = (teamId) => data.toHelp.filter((x) => x.teamId === teamId);
@@ -265,7 +335,7 @@ function renderFeed() {
               { class: e.type === "validated" ? "" : "gd-help" },
               new Date(e.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
               " · ",
-              e.type === "validated" ? e.text : `${teamName(e.teamId)} : ${e.text}${e.stepId ? ` (${e.stepId})` : ""}`,
+              e.type === "validated" || e.type === "chapter" ? e.text : `${teamName(e.teamId)} : ${e.text}${e.stepId ? ` (${e.stepId})` : ""}`,
             ),
           ),
         )

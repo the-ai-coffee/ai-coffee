@@ -14,6 +14,8 @@ let polledAt = 0;
 let lastRanks = new Map(); // teamId → rank at the previous change
 let moves = new Map(); // teamId → "▲" | "▼"
 const ui = {};
+const BLOCK_TITLE = "Enquête : chaque équipe à son rythme";
+const short = (label) => (label ?? "").split(" : ")[0];
 
 function remaining() {
   const st = data.state;
@@ -31,7 +33,10 @@ function renderClock() {
 function render() {
   const st = data.state;
   const colorOf = Object.fromEntries(game.teams.map((t) => [t.id, t.color]));
-  ui.phase.textContent = st.phase ? (game.phases.find((p) => p.id === st.phase)?.label ?? "") : "La partie va commencer";
+  const phase = game.phases.find((p) => p.id === st.phase);
+  // a self-paced block has no common phase: each team is on its own chapter
+  ui.phase.textContent = !st.phase ? "La partie va commencer" : phase?.selfPaced ? BLOCK_TITLE : (phase?.label ?? "");
+  const chapterOf = data.chapters ?? {};
   ui.note.textContent = st.hostNote ?? "";
   ui.note.hidden = !st.hostNote;
   renderClock();
@@ -54,7 +59,12 @@ function render() {
           { style: r.rank === 1 ? "outline: 3px solid var(--accent)" : "" },
           h("span", { class: "gd-board__rank" }, String(r.rank)),
           h("span", {}, h("span", { class: "gd-dot", style: `background:${tokenColor(colorOf[r.teamId])};margin-right:0.6rem` }), r.name, moves.get(r.teamId) ? h("span", { class: "gd-small", style: "margin-left:0.6rem;font-size:1.2rem" }, moves.get(r.teamId)) : null),
-          h("span", { class: "gd-board__score" }, `${r.score}`),
+          h(
+            "span",
+            { class: "gd-board__score" },
+            chapterOf[r.teamId] ? h("span", { class: "gd-small", style: "font-size:1.1rem;margin-right:0.8rem" }, short(game.phases.find((p) => p.id === chapterOf[r.teamId])?.label)) : null,
+            `${r.score}`,
+          ),
         ),
       ),
     ),

@@ -1,7 +1,6 @@
 {
   "id": "07",
   "title": "L'agent disparu",
-  "catchUpUntil": "boss",
   "phases": [
     {
       "id": "lobby",
@@ -19,44 +18,44 @@
       "id": "warmup",
       "label": "Échauffement : Premier contact",
       "durationSec": 900,
-      "scored": true
+      "scored": true,
+      "selfPaced": true
     },
     {
       "id": "c1",
       "label": "Challenge 1 : Les témoins",
       "durationSec": 1200,
-      "scored": true
+      "scored": true,
+      "selfPaced": true
     },
     {
       "id": "c2",
       "label": "Challenge 2 : Les traces",
       "durationSec": 1200,
-      "scored": true
-    },
-    {
-      "id": "pause",
-      "label": "Pause et classement",
-      "durationSec": 300,
-      "scored": false
+      "scored": true,
+      "selfPaced": true
     },
     {
       "id": "c3",
       "label": "Challenge 3 : Le rapport du stagiaire",
       "durationSec": 1200,
-      "scored": true
+      "scored": true,
+      "selfPaced": true
     },
     {
       "id": "c4",
       "label": "Challenge 4 : Le suspect",
       "durationSec": 1200,
-      "scored": true
+      "scored": true,
+      "selfPaced": true
     },
     {
       "id": "boss",
       "label": "Boss final : Ramener Nova",
       "durationSec": 900,
       "scored": true,
-      "freezeBoard": true
+      "freezeBoard": true,
+      "selfPaced": true
     },
     {
       "id": "talks",
