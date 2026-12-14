@@ -28,15 +28,23 @@ export function startPhase(phase, nowMs) {
 }
 
 /**
+ * Seconds of play since the phase started, pauses excluded (0 without a clock).
+ * @returns {number}
+ */
+export function elapsedSec(state, nowMs) {
+  if (!state || !Number.isFinite(state.startedAt)) return 0;
+  const ref = state.pausedAt ?? nowMs;
+  return Math.max(0, (ref - state.startedAt) / 1000 - (state.pausedTotalSec ?? 0));
+}
+
+/**
  * Seconds left in the current phase, or null when no phase is running or paused.
  * @returns {number | null}
  */
 export function remainingSec(state, nowMs) {
   if (!state || (state.status !== "running" && state.status !== "paused")) return null;
   if (!Number.isFinite(state.startedAt) || !Number.isFinite(state.durationSec)) return null;
-  const ref = state.pausedAt ?? nowMs;
-  const elapsed = (ref - state.startedAt) / 1000 - (state.pausedTotalSec ?? 0);
-  return Math.max(0, Math.ceil(state.durationSec - elapsed));
+  return Math.max(0, Math.ceil(state.durationSec - elapsedSec(state, nowMs)));
 }
 
 /** True while answers and messages are accepted. */

@@ -1,0 +1,592 @@
+// GameDay API (`/api/gameday/*`). Same shape as the quiz API: a route table,
+// HttpError for expected failures, no-store JSON. Everything private (answers,
+// hints, personas, datasets) stays here; players only ever get their own
+// team's data, derived from their secret pid, never from a client parameter.
+
+import { HttpError, json, readBody, requireBearer } from "../shared/http.mjs";
+import { elapsedSec, extend, isOpen, pause, remainingSec, resume, startPhase } from "../../../gameday/lib/clock.js";
+import { normalizeAnswer } from "../../../gameday/lib/normalize.js";
+import { buildBoard } from "./board.mjs";
+import { activeUnlocks, agentAvailable } from "./knowledge.mjs";
+import { checkAnswer, teamScore, visibleSteps } from "./steps.mjs";
+
+export const MAX_PLAYERS = 80;
+export const MAX_PRENOM = 30;
+export const MAX_ANSWER = 200;
+export const MAX_NOTE = 200;
+export const MUTE_MS = 180_000;
+export const STUCK_SEC = 360;
+export const EVENTS_ON_SCREEN = 8;
+// Messages written this recently are sent again on every poll, so one that
+// lands just after a later one is never skipped by the cursor. Clients
+// de-duplicate by id.
+export const RESEND_MS = 5000;
+
+// Ids end up in blob keys: never "/" or "..".
+const PID_RE = /^[A-Za-z0-9-]{1,64}$/;
+const TEAM_RE = /^[a-z0-9-]{1,40}$/;
+const COLOR_RE = /^[a-z0-9-]{1,20}$/;
+const CURSOR_RE = /^\d{15}-[0-9a-f]{6}$/;
+
+const FRESH_RECORD = Object.freeze({ status: "todo", lockedUntil: 0, attempts: 0, value: null, by: null, at: null });
+const EMPTY_FLAGS = Object.freeze({ introduced: [], unlocks: [] });
+export const EMPTY_COST = Object.freeze({ calls: 0, hitTokens: 0, missTokens: 0, outputTokens: 0, usd: 0 });
+const INITIAL_STATE = Object.freeze({
+  phase: null,
+  status: "lobby",
+  startedAt: null,
+  durationSec: null,
+  pausedAt: null,
+  pausedTotalSec: 0,
+  frozenBoard: null,
+  hostNote: null,
+  teamsLocked: false,
+});
+
+const rndHex = (n) => {
+  const bytes = crypto.getRandomValues(new Uint8Array(Math.ceil(n / 2)));
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, n);
+};
+/** Sortable key suffix: zero-padded ms timestamp + 6 random hex characters. */
+export const keySuffix = (ms) => `${String(ms).padStart(15, "0")}-${rndHex(6)}`;
+const suffixMs = (suffix) => Number(suffix.slice(0, 15));
+
+/** Collapses whitespace, drops control characters; null when nothing is left. */
+export function cleanText(input, max) {
+  if (typeof input !== "string") return null;
+  const text = input.replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim();
+  return text && text.length <= max ? text : null;
+}
+
+/** A message as players see it: no usage, no internal fields. */
+export const publicMessage = (m) => ({
+  id: m.id,
+  kind: m.kind,
+  agent: m.agent,
+  by: m.by ?? null,
+  text: m.text,
+  table: m.table ?? null,
+  at: m.at,
+});
+
+export function createApi({ store, content, llm, hostKey, now = () => Date.now(), newId = () => crypto.randomUUID() }) {
+  const k = {
+    game: (g) => `games/${g}/`,
+    state: (g) => `games/${g}/state`,
+    teams: (g) => `games/${g}/teams/`,
+    team: (g, t) => `games/${g}/teams/${t}`,
+    players: (g) => `games/${g}/players/`,
+    player: (g, pid) => `games/${g}/players/${pid}`,
+    rate: (g, pid) => `games/${g}/rate/${pid}`,
+    msgs: (g) => `games/${g}/msgs/`,
+    teamMsgs: (g, t) => `games/${g}/msgs/${t}/`,
+    agentMsgs: (g, t, a) => `games/${g}/msgs/${t}/${a}/`,
+    msg: (g, t, a, suffix) => `games/${g}/msgs/${t}/${a}/${suffix}`,
+    steps: (g) => `games/${g}/steps/`,
+    teamSteps: (g, t) => `games/${g}/steps/${t}/`,
+    step: (g, t, s) => `games/${g}/steps/${t}/${s}`,
+    flags: (g, t) => `games/${g}/flags/${t}`,
+    mutes: (g, t) => `games/${g}/mutes/${t}/`,
+    mute: (g, t, a) => `games/${g}/mutes/${t}/${a}`,
+    typings: (g, t) => `games/${g}/typing/${t}/`,
+    typing: (g, t, a) => `games/${g}/typing/${t}/${a}`,
+    counts: (g, t, phase) => `games/${g}/counts/${t}/${phase}/`,
+    count: (g, t, phase, suffix) => `games/${g}/counts/${t}/${phase}/${suffix}`,
+    events: (g) => `games/${g}/events/`,
+    event: (g, suffix) => `games/${g}/events/${suffix}`,
+    board: (g) => `games/${g}/board`,
+    cost: (g) => `games/${g}/cost`,
+  };
+
+  const getJSON = (key) => store.get(key, { type: "json" });
+
+  /** Reads every blob under a prefix: [{ key, rest, value }], sorted by key. */
+  async function readAll(prefix) {
+    const { blobs } = await store.list({ prefix });
+    const keys = blobs.map((b) => b.key).sort();
+    const values = await Promise.all(keys.map(getJSON));
+    return keys.map((key, i) => ({ key, rest: key.slice(prefix.length), value: values[i] })).filter((x) => x.value !== null);
+  }
+
+  /**
+   * Read-modify-write with a conditional write, retried on conflict.
+   * `fn(current)` returns the new value, or null to leave the blob as it is.
+   */
+  async function update(key, fn, initial) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const cur = await store.getWithMetadata(key, { type: "json" });
+      const next = fn(cur?.data ?? initial);
+      if (next === null) return cur?.data ?? initial;
+      const res = await store.setJSON(key, next, cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
+      if (res.modified) return next;
+    }
+    throw new HttpError(409, "busy");
+  }
+
+  const readState = async (g) => ({ ...INITIAL_STATE, ...((await getJSON(k.state(g))) ?? {}) });
+  const writeState = (g, state) => store.setJSON(k.state(g), state);
+
+  async function readTeams(g) {
+    const rows = await readAll(k.teams(g));
+    return rows.map((r) => r.value).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  }
+
+  async function readRecords(g, t) {
+    const rows = await readAll(k.teamSteps(g, t));
+    return Object.fromEntries(rows.map((r) => [r.rest, r.value]));
+  }
+
+  async function liveBoard(g, game, teams) {
+    const records = await Promise.all(teams.map((t) => readRecords(g, t.id)));
+    const scores = Object.fromEntries(teams.map((t, i) => [t.id, teamScore(game, records[i])]));
+    return buildBoard(teams, scores);
+  }
+
+  async function refreshBoard(g, game) {
+    const board = await liveBoard(g, game, await readTeams(g));
+    await store.setJSON(k.board(g), board);
+    return board;
+  }
+
+  function publicState(state, nowMs) {
+    return {
+      phase: state.phase,
+      status: state.status,
+      remainingSec: remainingSec(state, nowMs),
+      frozen: state.frozenBoard !== null,
+      hostNote: state.hostNote,
+    };
+  }
+
+  async function requirePlayer(g, pid) {
+    if (typeof pid !== "string" || !PID_RE.test(pid)) throw new HttpError(400, "invalid_player");
+    const player = await getJSON(k.player(g, pid));
+    if (!player) throw new HttpError(404, "unknown_player");
+    return player;
+  }
+
+  async function requireTeam(g, teamId) {
+    if (typeof teamId !== "string" || !TEAM_RE.test(teamId)) throw new HttpError(404, "unknown_team");
+    const team = await getJSON(k.team(g, teamId));
+    if (!team) throw new HttpError(404, "unknown_team");
+    return team;
+  }
+
+  async function addEvent(g, event) {
+    const at = now();
+    await store.setJSON(k.event(g, keySuffix(at)), { at: new Date(at).toISOString(), ...event });
+  }
+
+  async function readEvents(g, limit) {
+    const { blobs } = await store.list({ prefix: k.events(g) });
+    const keys = blobs.map((b) => b.key).sort().slice(-limit);
+    return (await Promise.all(keys.map(getJSON))).filter(Boolean);
+  }
+
+  const readCost = async (g) => ({ ...EMPTY_COST, ...((await getJSON(k.cost(g))) ?? {}) });
+
+  /** { teamId: { agentId: count } } and { agentId: count }, from key names only. */
+  async function messageCounts(g) {
+    const { blobs } = await store.list({ prefix: k.msgs(g) });
+    const perTeam = {};
+    const perAgent = {};
+    for (const { key } of blobs) {
+      const [t, a] = key.slice(k.msgs(g).length).split("/");
+      (perTeam[t] ??= {})[a] = (perTeam[t][a] ?? 0) + 1;
+      perAgent[a] = (perAgent[a] ?? 0) + 1;
+    }
+    return { perTeam, perAgent };
+  }
+
+  /** Writes a chat message; returns the stored message. */
+  async function writeMessage(g, teamId, message) {
+    const at = now();
+    const suffix = keySuffix(at);
+    const stored = { id: `${message.agent}/${suffix}`, at: new Date(at).toISOString(), table: null, by: null, ...message };
+    await store.setJSON(k.msg(g, teamId, message.agent, suffix), stored);
+    return stored;
+  }
+
+  /** Teams the host should look at: stuck in the running phase, or still missing a timed unlock. */
+  function helpList({ game, state, teams, records, flags, nowMs }) {
+    if (state.status !== "running" && state.status !== "paused") return [];
+    const phase = game.phases.find((p) => p.id === state.phase);
+    if (!phase) return [];
+    const out = [];
+    const phaseSteps = game.steps.filter((s) => s.phase === phase.id);
+    const stuck = phase.scored && phaseSteps.length > 0 && elapsedSec(state, nowMs) >= STUCK_SEC;
+    teams.forEach((team, i) => {
+      if (stuck && !phaseSteps.some((s) => records[i][s.id]?.status === "validated")) out.push({ teamId: team.id, reason: "stuck" });
+      const unlocks = activeUnlocks({ game, flags: flags[i], records: records[i], state, nowMs });
+      for (const [id, unlock] of Object.entries(game.unlocks ?? {})) {
+        if (unlock.auto?.phase === phase.id && !unlocks.has(id)) out.push({ teamId: team.id, reason: `unlock:${id}` });
+      }
+    });
+    return out;
+  }
+
+  const requireHost = (req) => requireBearer(req, hostKey);
+
+  // ---------- host actions ----------
+
+  const actions = {
+    async start_phase({ g, game, body, state }) {
+      const phase = game.phases.find((p) => p.id === body.phase);
+      if (!phase) throw new HttpError(404, "unknown_phase");
+      const nowMs = now();
+      const next = { ...state, ...startPhase(phase, nowMs) };
+      if (phase.durationSec === 0) next.status = "ended";
+      // Leaving the first phase (the lobby) fixes the teams; the host can still move players.
+      if (game.phases.indexOf(phase) > 0) next.teamsLocked = true;
+      if (phase.freezeBoard && state.frozenBoard === null) next.frozenBoard = await liveBoard(g, game, await readTeams(g));
+      await writeState(g, next);
+      return publicState(next, nowMs);
+    },
+    async pause({ g, state }) {
+      if (state.status !== "running") throw new HttpError(409, "not_running");
+      const next = pause(state, now());
+      await writeState(g, next);
+      return publicState(next, now());
+    },
+    async resume({ g, state }) {
+      if (state.status !== "paused") throw new HttpError(409, "not_paused");
+      const next = resume(state, now());
+      await writeState(g, next);
+      return publicState(next, now());
+    },
+    async extend({ g, body, state }) {
+      if (state.status !== "running" && state.status !== "paused") throw new HttpError(409, "not_running");
+      if (body.deltaSec !== 120 && body.deltaSec !== -60) throw new HttpError(400, "invalid_delta");
+      const next = extend(state, body.deltaSec);
+      await writeState(g, next);
+      return publicState(next, now());
+    },
+    async freeze({ g, game, state }) {
+      const next = { ...state, frozenBoard: await liveBoard(g, game, await readTeams(g)) };
+      await writeState(g, next);
+      return publicState(next, now());
+    },
+    async unfreeze({ g, game, state }) {
+      const next = { ...state, frozenBoard: null };
+      await writeState(g, next);
+      await refreshBoard(g, game);
+      return publicState(next, now());
+    },
+    async note({ g, body, state }) {
+      // null or blank clears the note
+      const blank = body.text === null || body.text === undefined || (typeof body.text === "string" && body.text.trim() === "");
+      const hostNote = blank ? null : cleanText(body.text, MAX_NOTE);
+      if (!blank && hostNote === null) throw new HttpError(400, "invalid_note");
+      const next = { ...state, hostNote };
+      await writeState(g, next);
+      return publicState(next, now());
+    },
+    async lock_teams({ g, body, state }) {
+      const next = { ...state, teamsLocked: body.locked !== false };
+      await writeState(g, next);
+      return { teamsLocked: next.teamsLocked };
+    },
+    async team_upsert({ g, game, body }) {
+      const name = cleanText(body.name, 40);
+      const color = typeof body.color === "string" && COLOR_RE.test(body.color) ? body.color : null;
+      if (!name || !color) throw new HttpError(400, "invalid_team");
+      let id = body.id;
+      if (id !== undefined && (typeof id !== "string" || !TEAM_RE.test(id))) throw new HttpError(400, "invalid_team");
+      if (id === undefined) {
+        const base = normalizeAnswer(name).slice(0, 30) || "equipe";
+        const taken = new Set((await readTeams(g)).map((t) => t.id));
+        id = base;
+        for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+      }
+      const roster = (Array.isArray(body.roster) ? body.roster : [])
+        .map((p) => cleanText(p, MAX_PRENOM))
+        .filter(Boolean)
+        .slice(0, 30);
+      const team = { id, name, color, roster };
+      await store.setJSON(k.team(g, id), team);
+      await refreshBoard(g, game);
+      return { team };
+    },
+    async team_delete({ g, game, body }) {
+      const team = await requireTeam(g, body.id);
+      const players = await readAll(k.players(g));
+      if (players.some((p) => p.value.teamId === team.id)) throw new HttpError(409, "team_not_empty");
+      await store.delete(k.team(g, team.id));
+      await refreshBoard(g, game);
+      return { deleted: team.id };
+    },
+    async move_player({ g, body }) {
+      const player = await requirePlayer(g, body.pid);
+      const team = await requireTeam(g, body.teamId);
+      const next = { ...player, teamId: team.id };
+      await store.setJSON(k.player(g, player.pid), next);
+      return { player: { pid: next.pid, prenom: next.prenom, teamId: next.teamId } };
+    },
+    async unlock({ g, game, body }) {
+      const team = await requireTeam(g, body.teamId);
+      if (typeof body.unlockId !== "string" || !Object.hasOwn(game.unlocks ?? {}, body.unlockId)) {
+        throw new HttpError(404, "unknown_unlock");
+      }
+      const flags = await update(
+        k.flags(g, team.id),
+        (f) => (f.unlocks.includes(body.unlockId) ? null : { ...f, unlocks: [...f.unlocks, body.unlockId] }),
+        EMPTY_FLAGS,
+      );
+      return { flags };
+    },
+    async hint({ g, game, body }) {
+      const team = await requireTeam(g, body.teamId);
+      const step = game.steps.find((s) => s.id === body.stepId);
+      if (!step) throw new HttpError(404, "unknown_step");
+      const message = await writeMessage(g, team.id, { kind: "hint", agent: step.holder, by: "Animateurs", text: step.hint });
+      return { message: publicMessage(message) };
+    },
+    async mute({ g, game, body }) {
+      const team = await requireTeam(g, body.teamId);
+      if (!game.agents.includes(body.agent)) throw new HttpError(404, "unknown_agent");
+      const until = now() + MUTE_MS;
+      await store.setJSON(k.mute(g, team.id, body.agent), { until });
+      return { teamId: team.id, agent: body.agent, until };
+    },
+    async reset({ g }) {
+      const { blobs } = await store.list({ prefix: k.game(g) });
+      await Promise.all(blobs.map((b) => store.delete(b.key)));
+      return { deleted: blobs.length };
+    },
+  };
+
+  // ---------- routes ----------
+
+  const routes = {
+    async "GET game"({ g, game }) {
+      const [state, teams] = await Promise.all([readState(g), readTeams(g)]);
+      return {
+        ...content.publicGame(game),
+        teams: teams.map(({ id, name, color }) => ({ id, name, color })),
+        state: publicState(state, now()),
+      };
+    },
+
+    async "POST join"({ g, req }) {
+      const body = await readBody(req);
+      const prenom = cleanText(body.prenom, MAX_PRENOM);
+      if (!prenom) throw new HttpError(400, "invalid_prenom");
+      const [state, teams, { blobs }] = await Promise.all([readState(g), readTeams(g), store.list({ prefix: k.players(g) })]);
+      if (blobs.length >= MAX_PLAYERS) throw new HttpError(403, "game_full");
+      const wanted = normalizeAnswer(prenom);
+      const rosterTeam = teams.find((t) => t.roster.some((p) => normalizeAnswer(p) === wanted));
+      const given = body.teamId === undefined || body.teamId === null || body.teamId === "" ? null : body.teamId;
+      if (given !== null && !teams.some((t) => t.id === given)) throw new HttpError(400, "unknown_team");
+      if (state.teamsLocked && rosterTeam && given !== null && given !== rosterTeam.id) throw new HttpError(409, "teams_locked");
+      const teamId = given ?? rosterTeam?.id;
+      if (!teamId) throw new HttpError(400, "unknown_team");
+      const pid = newId();
+      await store.setJSON(k.player(g, pid), { pid, prenom, teamId, joinedAt: new Date(now()).toISOString() });
+      return { pid, prenom, teamId };
+    },
+
+    async "GET team-state"({ g, game, url }) {
+      const since = url.searchParams.get("since") ?? "";
+      if (since !== "" && !CURSOR_RE.test(since)) throw new HttpError(400, "invalid_cursor");
+      const player = await requirePlayer(g, url.searchParams.get("pid"));
+      const t = player.teamId;
+      const nowMs = now();
+      const [team, state, records, flags, mutes, typing, board, msgList] = await Promise.all([
+        requireTeam(g, t),
+        readState(g),
+        readRecords(g, t),
+        getJSON(k.flags(g, t)),
+        readAll(k.mutes(g, t)),
+        readAll(k.typings(g, t)),
+        getJSON(k.board(g)),
+        store.list({ prefix: k.teamMsgs(g, t) }),
+      ]);
+
+      // Messages after the cursor, plus the very recent ones (see RESEND_MS).
+      const fresh = msgList.blobs
+        .map((b) => ({ key: b.key, suffix: b.key.slice(b.key.lastIndexOf("/") + 1) }))
+        .filter((m) => m.suffix > since || suffixMs(m.suffix) > nowMs - RESEND_MS)
+        .sort((a, b) => (a.suffix < b.suffix ? -1 : 1));
+      const messages = (await Promise.all(fresh.map((m) => getJSON(m.key)))).filter(Boolean).map(publicMessage);
+      const cursor = fresh.reduce((max, m) => (m.suffix > max ? m.suffix : max), since);
+
+      const untilOf = (rows, agent) => rows.find((r) => r.rest === agent)?.value.until ?? 0;
+      const introduced = flags?.introduced ?? [];
+      const agents = game.agents.map(content.agent).filter(Boolean).map((a) => {
+        const mutedUntil = untilOf(mutes, a.id);
+        const entry = {
+          id: a.id,
+          name: a.name,
+          available: state.phase !== null && agentAvailable(game, a, state.phase),
+          introduced: introduced.includes(a.id),
+          mutedUntil: mutedUntil > nowMs ? mutedUntil : null,
+          typing: untilOf(typing, a.id) > nowMs,
+        };
+        if (entry.introduced) entry.role = a.role;
+        return entry;
+      });
+
+      const steps = (state.phase === null ? [] : visibleSteps(game, state.phase, records)).map((s) => {
+        const r = records[s.id] ?? FRESH_RECORD;
+        return {
+          id: s.id,
+          question: s.question,
+          points: s.points,
+          status: r.status,
+          lockedUntil: r.lockedUntil ?? 0,
+          value: r.status === "validated" ? r.value : null,
+        };
+      });
+
+      const frozen = state.frozenBoard !== null;
+      return {
+        team: {
+          id: team.id,
+          name: team.name,
+          color: team.color,
+          score: teamScore(game, records),
+          rank: frozen ? null : (board?.find((row) => row.teamId === t)?.rank ?? null),
+        },
+        me: { prenom: player.prenom },
+        state: publicState(state, nowMs),
+        agents,
+        steps,
+        messages,
+        cursor,
+      };
+    },
+
+    async "POST answer"({ g, game, req }) {
+      const body = await readBody(req);
+      const player = await requirePlayer(g, body.pid);
+      const t = player.teamId;
+      const state = await readState(g);
+      const phase = game.phases.find((p) => p.id === state.phase);
+      if (!phase?.scored || !isOpen(state, now())) throw new HttpError(409, "phase_closed");
+      const step = game.steps.find((s) => s.id === body.stepId);
+      if (!step) throw new HttpError(404, "unknown_step");
+      if (typeof body.value !== "string" || body.value.length > MAX_ANSWER) throw new HttpError(400, "invalid_value");
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const [cur, records] = await Promise.all([store.getWithMetadata(k.step(g, t, step.id), { type: "json" }), readRecords(g, t)]);
+        if (!visibleSteps(game, state.phase, records).some((s) => s.id === step.id)) throw new HttpError(403, "step_not_visible");
+        const record = cur?.data ?? { ...FRESH_RECORD };
+        const out = checkAnswer({ game, step, value: body.value, record, records, nowMs: now(), by: player.prenom });
+        const respond = () => ({
+          result: out.result,
+          lockedUntil: out.result === "validated" || out.result === "already_validated" ? 0 : (out.record.lockedUntil ?? 0),
+          points: out.result === "validated" ? step.points : 0,
+        });
+        if (out.result === "locked" || out.result === "already_validated") return respond();
+        const res = await store.setJSON(k.step(g, t, step.id), out.record, cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
+        if (!res.modified) continue; // a teammate wrote first: re-read and decide again
+        if (out.result === "validated") {
+          const team = await getJSON(k.team(g, t));
+          await addEvent(g, { type: "validated", teamId: t, stepId: step.id, points: step.points, text: `${team?.name ?? "Une équipe"} valide une étape (+${step.points})` });
+          await refreshBoard(g, game);
+        }
+        return respond();
+      }
+      throw new HttpError(409, "busy");
+    },
+
+    async "GET screen-state"({ g }) {
+      const [state, board, events] = await Promise.all([readState(g), getJSON(k.board(g)), readEvents(g, EVENTS_ON_SCREEN)]);
+      return {
+        state: publicState(state, now()),
+        board: state.frozenBoard ?? board ?? [],
+        events: events.map(({ at, type, teamId, points, text }) => ({ at, type, teamId, points, text })),
+      };
+    },
+
+    async "GET host-state"({ g, game, req, url }) {
+      requireHost(req);
+      const nowMs = now();
+      const [state, teams, players, snapshot, cost, counts, events] = await Promise.all([
+        readState(g),
+        readTeams(g),
+        readAll(k.players(g)),
+        getJSON(k.board(g)),
+        readCost(g),
+        messageCounts(g),
+        readEvents(g, 20),
+      ]);
+      const [records, flags] = await Promise.all([
+        Promise.all(teams.map((t) => readRecords(g, t.id))),
+        Promise.all(teams.map((t) => getJSON(k.flags(g, t.id)))),
+      ]);
+      const scores = Object.fromEntries(teams.map((t, i) => [t.id, teamScore(game, records[i])]));
+      const board = buildBoard(teams, scores);
+      // Self-healing snapshot: a lost board write is repaired by the next host poll.
+      if (JSON.stringify(board) !== JSON.stringify(snapshot)) await store.setJSON(k.board(g), board);
+
+      let conversation = null;
+      const convTeam = url.searchParams.get("team");
+      const convAgent = url.searchParams.get("agent");
+      if (convTeam && convAgent && TEAM_RE.test(convTeam) && game.agents.includes(convAgent)) {
+        conversation = (await readAll(k.agentMsgs(g, convTeam, convAgent))).map((r) => r.value);
+      }
+
+      const roster = players.map((p) => p.value).sort((a, b) => (a.joinedAt < b.joinedAt ? -1 : 1));
+      return {
+        state: { ...publicState(state, nowMs), ...state },
+        teams: teams.map((t) => ({
+          ...t,
+          players: roster.filter((p) => p.teamId === t.id).map(({ pid, prenom, joinedAt }) => ({ pid, prenom, joinedAt })),
+        })),
+        unassigned: roster.filter((p) => !teams.some((t) => t.id === p.teamId)).map(({ pid, prenom, teamId }) => ({ pid, prenom, teamId })),
+        steps: game.steps,
+        records: Object.fromEntries(teams.map((t, i) => [t.id, records[i]])),
+        unlocks: Object.fromEntries(
+          teams.map((t, i) => [t.id, [...activeUnlocks({ game, flags: flags[i], records: records[i], state, nowMs })]]),
+        ),
+        board,
+        toHelp: helpList({ game, state, teams, records, flags, nowMs }),
+        messages: counts.perTeam,
+        conversation,
+        events,
+        cost,
+      };
+    },
+
+    async "POST host"({ g, game, req }) {
+      requireHost(req);
+      const body = await readBody(req);
+      const action = Object.hasOwn(actions, body.action) ? actions[body.action] : null;
+      if (!action) throw new HttpError(400, "invalid_action");
+      return action({ g, game, body, state: await readState(g) });
+    },
+
+    async "GET export"({ g, game, req }) {
+      requireHost(req);
+      const [teams, cost, counts] = await Promise.all([readTeams(g), readCost(g), messageCounts(g)]);
+      const records = await Promise.all(teams.map((t) => readRecords(g, t.id)));
+      const rows = teams.map((t, i) => ({
+        name: t.name,
+        score: teamScore(game, records[i]),
+        validated: game.steps.filter((s) => records[i][s.id]?.status === "validated").map((s) => s.id),
+      }));
+      return { game: g, date: new Date(now()).toISOString().slice(0, 10), teams: rows, messagesPerAgent: counts.perAgent, cost };
+    },
+  };
+
+  return async function handle(req) {
+    try {
+      const url = new URL(req.url);
+      const route = url.pathname.replace(/^\/api\/gameday\/?/, "").replace(/\/$/, "");
+      const handler = routes[`${req.method} ${route}`];
+      if (!handler) {
+        const known = Object.keys(routes).some((key) => key.endsWith(` ${route}`));
+        throw known ? new HttpError(405, "method_not_allowed") : new HttpError(404, "not_found");
+      }
+      const g = url.searchParams.get("g") ?? "";
+      const game = content.getGame(g);
+      if (!game) throw new HttpError(404, "unknown_game");
+      return json(await handler({ g, game, req, url }));
+    } catch (err) {
+      if (err instanceof HttpError) return json({ error: err.code }, err.status);
+      console.error("[gameday-api]", err);
+      return json({ error: "internal" }, 500);
+    }
+  };
+}

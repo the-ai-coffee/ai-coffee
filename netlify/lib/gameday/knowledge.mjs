@@ -2,15 +2,10 @@
 // datasets they list) that the team has unlocked, so no prompt injection can
 // extract an answer the server never sent.
 
+import { elapsedSec } from "../../../gameday/lib/clock.js";
 import { normalizeAnswer } from "../../../gameday/lib/normalize.js";
 
 const phaseIndex = (game, phaseId) => game.phases.findIndex((p) => p.id === phaseId);
-
-/** Seconds of play in the current phase, pauses excluded. */
-function playedSec(state, nowMs) {
-  const ref = state.pausedAt ?? nowMs;
-  return (ref - state.startedAt) / 1000 - (state.pausedTotalSec ?? 0);
-}
 
 function autoReached(game, auto, state, nowMs) {
   if (!auto || !state || !Number.isFinite(state.startedAt)) return false;
@@ -19,7 +14,7 @@ function autoReached(game, auto, state, nowMs) {
   if (target < 0 || current < 0) return false;
   if (current > target) return true; // the phase is over: the unlock stays
   if (current < target) return false;
-  return playedSec(state, nowMs) >= auto.afterSec;
+  return elapsedSec(state, nowMs) >= auto.afterSec;
 }
 
 /**

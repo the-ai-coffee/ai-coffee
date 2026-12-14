@@ -1,0 +1,155 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { setup, T0 } from "../helpers/gameday-api.mjs";
+
+test("host routes need the key", async () => {
+  const { call } = setup();
+  assert.deepEqual(await call("GET", "host-state"), { status: 401, body: { error: "unauthorized" } });
+  assert.deepEqual(await call("POST", "host", { action: "pause" }, "wrong"), { status: 401, body: { error: "unauthorized" } });
+  assert.deepEqual(await call("GET", "export", undefined, "wrong"), { status: 401, body: { error: "unauthorized" } });
+  const noKey = setup({ hostKey: "" });
+  assert.deepEqual(await noKey.call("GET", "host-state", undefined, "x"), { status: 503, body: { error: "host_key_not_configured" } });
+});
+
+test("team management: upsert, roster, delete only when empty", async () => {
+  const { call, host, join, withTeams } = setup();
+  await withTeams();
+  const r = await host("team_upsert", { name: "  Caféine ", color: "accent", roster: ["  Ana ", "", 3] });
+  assert.equal(r.status, 200);
+  assert.match(r.body.team.id, /^[a-z0-9-]+$/);
+  assert.deepEqual(r.body.team.roster, ["Ana"]);
+  assert.equal((await host("team_upsert", { name: "", color: "accent" })).body.error, "invalid_team");
+  assert.equal((await host("team_upsert", { id: "../x", name: "X", color: "accent" })).body.error, "invalid_team");
+  await join("Mike");
+  assert.deepEqual(await host("team_delete", { id: "a" }), { status: 409, body: { error: "team_not_empty" } });
+  assert.equal((await host("team_delete", { id: r.body.team.id })).status, 200);
+  const g = (await call("GET", "game")).body;
+  assert.deepEqual(g.teams.map((t) => t.id), ["a", "b"]);
+});
+
+test("starting the first phase after the lobby locks the teams", async () => {
+  const { call, host, withTeams } = setup();
+  await withTeams();
+  await host("start_phase", { phase: "lobby" });
+  assert.equal((await call("POST", "join", { prenom: "Mike", teamId: "b" })).status, 200);
+  await host("start_phase", { phase: "c1" });
+  assert.equal((await call("POST", "join", { prenom: "Mike", teamId: "b" })).body.error, "teams_locked");
+});
+
+test("host actions validate their input", async () => {
+  const { host, withTeams } = setup();
+  await withTeams();
+  assert.equal((await host("start_phase", { phase: "zz" })).body.error, "unknown_phase");
+  assert.equal((await host("pause")).body.error, "not_running");
+  await host("start_phase", { phase: "c1" });
+  assert.equal((await host("extend", { deltaSec: 300 })).body.error, "invalid_delta");
+  assert.equal((await host("note", { text: "x".repeat(201) })).body.error, "invalid_note");
+  assert.equal((await host("note", { text: " Plus que 5 min " })).body.hostNote, "Plus que 5 min");
+  assert.equal((await host("mute", { teamId: "a", agent: "zz" })).body.error, "unknown_agent");
+  assert.equal((await host("hint", { teamId: "zz", stepId: "c1.5" })).body.error, "unknown_team");
+  assert.equal((await host("dance")).body.error, "invalid_action");
+});
+
+test("frozen board hides live ranks from teams and the screen, not the host", async () => {
+  const { call, host, join, answer, teamState, withTeams } = setup();
+  await withTeams();
+  const mike = await join("Mike");
+  await host("start_phase", { phase: "c1" });
+  await host("freeze");
+  await answer(mike.pid, "c1.5", "OKF-2207");
+  const s = await teamState(mike.pid);
+  assert.equal(s.state.frozen, true);
+  assert.equal(s.team.rank, null);
+  const screen = (await call("GET", "screen-state")).body;
+  assert.ok(screen.board.every((row) => row.score === 0), "screen shows the snapshot");
+  const h = (await call("GET", "host-state", undefined, "secret")).body;
+  assert.equal(h.board.find((row) => row.teamId === "a").score, 100);
+  await host("unfreeze");
+  assert.equal((await call("GET", "screen-state")).body.board[0].score, 100);
+});
+
+test("starting the boss phase freezes the board", async () => {
+  const { call, host, withTeams } = setup();
+  await withTeams();
+  await host("start_phase", { phase: "boss" });
+  assert.equal((await call("GET", "screen-state")).body.state.frozen, true);
+  await host("start_phase", { phase: "podium" });
+  const st = (await call("GET", "screen-state")).body.state;
+  assert.equal(st.status, "ended");
+  assert.equal(st.frozen, true, "unfreeze stays manual");
+});
+
+test("host-state carries answers, players, records and the help list", async () => {
+  const { call, host, join, answer, clock, withTeams } = setup();
+  await withTeams();
+  const mike = await join("Mike");
+  await join("Sam");
+  await host("start_phase", { phase: "c2" });
+  clock.advance(6 * 60 * 1000);
+  await answer(mike.pid, "c2.1", "7");
+  const h = (await call("GET", "host-state", undefined, "secret")).body;
+  assert.deepEqual(h.teams.map((t) => [t.id, t.players.map((p) => p.prenom)]), [["a", ["Mike"]], ["b", ["Sam"]]]);
+  assert.equal(h.records.a["c2.1"].status, "validated");
+  assert.deepEqual(h.steps.find((s) => s.id === "c2.1").accept, ["7", "sept"]);
+  assert.deepEqual(h.toHelp, [{ teamId: "b", reason: "stuck" }]);
+  assert.equal(h.unlocks.a.includes("paul_code"), true, "auto unlock after 120 s of c2");
+  assert.deepEqual(h.cost, { calls: 0, hitTokens: 0, missTokens: 0, outputTokens: 0, usd: 0 });
+});
+
+test("help list flags teams still without an unlock during its phase", async () => {
+  const { call, host, withTeams } = setup();
+  await withTeams();
+  await host("start_phase", { phase: "c1" });
+  // c1 is not the auto phase of paul_code: nobody flagged before 6 min
+  assert.deepEqual((await call("GET", "host-state", undefined, "secret")).body.toHelp, []);
+});
+
+test("unlock, hint and mute act on one team", async () => {
+  const { call, host, join, teamState, clock, withTeams } = setup();
+  await withTeams();
+  const mike = await join("Mike");
+  const sam = await join("Sam");
+  await host("start_phase", { phase: "c1" });
+  assert.equal((await host("unlock", { teamId: "a", unlockId: "paul_code" })).status, 200);
+  assert.equal((await host("unlock", { teamId: "a", unlockId: "zz" })).body.error, "unknown_unlock");
+  const h = (await call("GET", "host-state", undefined, "secret")).body;
+  assert.deepEqual(h.unlocks, { a: ["paul_code"], b: [] });
+  await host("hint", { teamId: "a", stepId: "c1.5" });
+  const s = await teamState(mike.pid);
+  assert.deepEqual(s.messages.map((m) => [m.kind, m.agent, m.by, m.text]), [["hint", "paul", "Animateurs", "Demandez à M. Okafor."]]);
+  assert.deepEqual((await teamState(sam.pid)).messages, []);
+  await host("mute", { teamId: "a", agent: "paul" });
+  assert.equal((await teamState(mike.pid)).agents[0].mutedUntil, clock.t + 180000);
+  clock.advance(180000);
+  assert.equal((await teamState(mike.pid)).agents[0].mutedUntil, null);
+});
+
+test("export has scores and counts but no first names", async () => {
+  const { call, host, join, answer, withTeams } = setup();
+  await withTeams();
+  const mike = await join("Mike");
+  await host("start_phase", { phase: "c1" });
+  await answer(mike.pid, "c1.5", "OKF-2207");
+  await host("hint", { teamId: "a", stepId: "c1.5" });
+  const { status, body } = await call("GET", "export", undefined, "secret");
+  assert.equal(status, 200);
+  assert.equal(body.game, "t1");
+  assert.equal(body.date, "2026-12-22");
+  assert.deepEqual(body.teams, [
+    { name: "Arabica", score: 100, validated: ["c1.5"] },
+    { name: "Bourbon", score: 0, validated: [] },
+  ]);
+  assert.deepEqual(body.messagesPerAgent, { paul: 1 });
+  const text = JSON.stringify(body);
+  assert.ok(!text.includes("Mike") && !text.includes("Léa") && !text.includes("Sam"));
+});
+
+test("reset deletes every blob of the game", async () => {
+  const { store, host, join, withTeams } = setup();
+  await withTeams();
+  await join("Mike");
+  await host("start_phase", { phase: "c1" });
+  await store.setJSON("games/other/state", { keep: true });
+  assert.equal((await host("reset")).status, 200);
+  assert.deepEqual([...store.data.keys()], ["games/other/state"]);
+});
