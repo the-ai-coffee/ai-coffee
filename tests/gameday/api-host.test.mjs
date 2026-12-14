@@ -91,6 +91,7 @@ test("host-state carries answers, players, records and the help list", async () 
   assert.deepEqual(h.teams.map((t) => [t.id, t.players.map((p) => p.prenom)]), [["a", ["Mike"]], ["b", ["Sam"]]]);
   assert.equal(h.records.a["c2.1"].status, "validated");
   assert.deepEqual(h.steps.find((s) => s.id === "c2.1").accept, ["7", "sept"]);
+  assert.equal(h.unlockDefs.paul_code.code, "OKF-2207");
   assert.deepEqual(h.toHelp, [{ teamId: "b", reason: "stuck" }]);
   assert.equal(h.unlocks.a.includes("paul_code"), true, "auto unlock after 120 s of c2");
   assert.deepEqual(h.cost, { calls: 0, hitTokens: 0, missTokens: 0, outputTokens: 0, usd: 0 });

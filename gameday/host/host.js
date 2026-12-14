@@ -1,0 +1,437 @@
+// GameDay host dashboard: phase control, teams, live board, help list,
+// conversations and cost. Reads host-state with the host key every 2 s.
+import { pacedLoop } from "../../quiz/lib/pacing.js";
+import { api } from "../lib/api.js";
+import { messageNode } from "../lib/chat.js";
+import { GAMEDAY_DELAYS, formatClock } from "../lib/clock.js";
+import { errorText, h, replace, tokenColor } from "../lib/dom.js";
+
+const g = new URLSearchParams(location.search).get("g") ?? "07";
+const KEY_STORAGE = "aic-gameday-hostkey";
+const COLORS = ["accent", "accent-soft", "espresso", "ink", "ink-2", "ink-3"];
+const STATUS_LABEL = { lobby: "avant la partie", running: "en cours", paused: "en pause", ended: "terminée" };
+const app = document.getElementById("app");
+
+// The key arrives once in the URL fragment (never sent to servers or logs),
+// is remembered in this browser, and removed from the address bar.
+function readHostKey() {
+  const match = location.hash.match(/(?:^#|&)key=([^&]+)/);
+  if (match) {
+    let key = match[1];
+    try {
+      key = decodeURIComponent(key);
+    } catch {
+      /* keep the raw value */
+    }
+    try {
+      localStorage.setItem(KEY_STORAGE, key);
+    } catch {
+      /* not remembered: the fragment must be passed again next time */
+    }
+    history.replaceState(null, "", location.pathname + location.search);
+    return key.trim();
+  }
+  try {
+    return localStorage.getItem(KEY_STORAGE)?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+const key = readHostKey();
+let game = null;
+let data = null;
+let polledAt = 0;
+let busy = false;
+let projection = false;
+let conv = { team: "", agent: "" };
+let loop = null;
+const ui = {};
+
+const phaseOf = (id) => game.phases.find((p) => p.id === id);
+const agentName = (id) => game.agents.find((a) => a.id === id)?.name ?? id;
+const teamName = (id) => data?.teams.find((t) => t.id === id)?.name ?? id;
+
+async function act(action, extra = {}) {
+  if (busy) return;
+  busy = true;
+  ui.status.textContent = "…";
+  try {
+    await api.host(g, key, action, extra);
+    ui.status.textContent = "";
+  } catch (err) {
+    ui.status.textContent = err.code === "unauthorized" ? "Clé animateur invalide." : `Action refusée : ${err.code}`;
+  } finally {
+    busy = false;
+    await refresh();
+  }
+}
+
+// ---------- header ----------
+
+function remaining() {
+  const st = data.state;
+  if (st.remainingSec === null) return null;
+  return st.status === "running" ? Math.max(0, st.remainingSec - (Date.now() - polledAt) / 1000) : st.remainingSec;
+}
+
+function renderHead() {
+  const st = data.state;
+  const idx = game.phases.findIndex((p) => p.id === st.phase);
+  const next = game.phases[idx + 1];
+  const phasePick = h(
+    "select",
+    { class: "gd-select", "aria-label": "Lancer une autre phase", style: "width:auto" },
+    h("option", { value: "" }, "Autre phase…"),
+    game.phases.map((p) => h("option", { value: p.id }, p.label)),
+  );
+  phasePick.addEventListener("change", () => {
+    if (phasePick.value && confirm(`Lancer « ${phaseOf(phasePick.value).label} » ?`)) act("start_phase", { phase: phasePick.value });
+    phasePick.value = "";
+  });
+  replace(
+    ui.head,
+    h("h1", { class: "gd-title", style: "margin:0" }, st.phase ? phaseOf(st.phase)?.label : "Avant la partie"),
+    h("span", { class: "gd-muted" }, STATUS_LABEL[st.status] ?? st.status),
+    ui.clock,
+    h(
+      "div",
+      { class: "gd-row-actions gd-controls" },
+      next ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("start_phase", { phase: next.id }) }, `Lancer : ${next.label}`) : null,
+      st.status === "running" ? h("button", { class: "gd-btn", onclick: () => act("pause") }, "Pause") : null,
+      st.status === "paused" ? h("button", { class: "gd-btn", onclick: () => act("resume") }, "Reprendre") : null,
+      st.status === "running" || st.status === "paused"
+        ? [h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: 120 }) }, "+2 min"), h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: -60 }) }, "−1 min")]
+        : null,
+      st.frozen ? h("button", { class: "gd-btn gd-btn--accent", onclick: () => act("unfreeze") }, "Dégeler le classement") : h("button", { class: "gd-btn", onclick: () => act("freeze") }, "Geler le classement"),
+      phasePick,
+    ),
+    h("button", { class: "gd-btn gd-btn--small", onclick: () => toggleProjection() }, projection ? "Quitter la projection" : "Mode projection"),
+    ui.status,
+  );
+  renderClock();
+}
+
+function renderClock() {
+  if (!data) return;
+  const sec = remaining();
+  ui.clock.textContent = data.state.status === "paused" ? `⏸ ${formatClock(sec)}` : formatClock(sec);
+}
+
+function toggleProjection() {
+  projection = !projection;
+  app.classList.toggle("gd-projection", projection);
+  renderHead();
+}
+
+// ---------- board ----------
+
+function renderBoard() {
+  const st = data.state;
+  const steps = data.steps.filter((s) => s.phase === st.phase);
+  const rankOf = Object.fromEntries(data.board.map((r) => [r.teamId, r]));
+  const helpOf = (teamId) => data.toHelp.filter((x) => x.teamId === teamId);
+  const firstOpenStep = (teamId) => steps.find((s) => data.records[teamId]?.[s.id]?.status !== "validated" && (!s.after || data.records[teamId]?.[s.after]?.status === "validated"));
+  const head = h(
+    "tr",
+    {},
+    h("th", {}, "Rang"),
+    h("th", {}, "Équipe"),
+    h("th", {}, "Score"),
+    steps.map((s) => h("th", { title: s.question }, s.id)),
+    h("th", {}, "Où elle en est"),
+    h("th", { class: "gd-controls" }, "Actions"),
+  );
+  const rows = data.board.map((row) => {
+    const rec = data.records[row.teamId] ?? {};
+    const done = steps.filter((s) => rec[s.id]?.status === "validated").length;
+    const help = helpOf(row.teamId);
+    const open = firstOpenStep(row.teamId);
+    const unlocked = data.unlocks[row.teamId] ?? [];
+    return h(
+      "tr",
+      {},
+      h("td", {}, String(rankOf[row.teamId]?.rank ?? "–")),
+      h("td", {}, h("span", { class: "gd-dot", style: `background:${tokenColor(data.teams.find((t) => t.id === row.teamId)?.color)}` }), " ", row.name),
+      h("td", {}, String(row.score)),
+      steps.map((s) => {
+        const r = rec[s.id];
+        const mark = r?.status === "validated" ? "✓" : r?.attempts ? "✗" : "·";
+        const title = r?.status === "validated" ? `${r.by ?? ""} · ${r.value ?? ""}` : r?.attempts ? `${r.attempts} essai(s)` : "à faire";
+        return h("td", { class: r?.status === "validated" ? "gd-cell-ok" : "gd-cell-todo", title }, mark);
+      }),
+      h("td", {}, `${done}/${steps.length}`, help.length ? h("span", { class: "gd-help" }, ` · à aider (${help.map((x) => (x.reason === "stuck" ? "bloquée" : "code manquant")).join(", ")})`) : null),
+      h(
+        "td",
+        { class: "gd-controls" },
+        h(
+          "div",
+          { class: "gd-row-actions" },
+          Object.entries(data.unlockDefs)
+            .filter(([id, u]) => u.code && !unlocked.includes(id))
+            .map(([id, u]) => h("button", { class: "gd-btn gd-btn--small", onclick: () => act("unlock", { teamId: row.teamId, unlockId: id }) }, `Donner le code ${u.code}`)),
+          open ? h("button", { class: "gd-btn gd-btn--small", onclick: () => act("hint", { teamId: row.teamId, stepId: open.id }) }, `Coup de pouce ${open.id}`) : null,
+          chaosSelect(row.teamId),
+        ),
+      ),
+    );
+  });
+  const answers = steps.length
+    ? h("tr", { class: "gd-secret" }, h("td", {}, ""), h("td", {}, "Réponses"), h("td", {}, ""), steps.map((s) => h("td", { class: "gd-small" }, s.accept ? s.accept[0] : `ensemble ${s.set}`)), h("td", {}), h("td", {}))
+    : null;
+  replace(ui.board, h("h2", {}, st.frozen ? "Classement live (gelé pour les joueurs)" : "Classement live"), h("table", { class: "gd-table" }, h("thead", {}, head), h("tbody", {}, rows, answers)));
+}
+
+function chaosSelect(teamId) {
+  const sel = h("select", { class: "gd-select", style: "width:auto;min-height:36px", "aria-label": "Chaos : rendre un agent muet 3 minutes" }, h("option", { value: "" }, "Chaos…"), game.agents.map((a) => h("option", { value: a.id }, `Muet : ${a.name}`)));
+  sel.addEventListener("change", () => {
+    if (sel.value) act("mute", { teamId, agent: sel.value });
+  });
+  return sel;
+}
+
+// ---------- side panels ----------
+
+function renderFeed() {
+  const items = [...data.events].reverse().slice(0, 15);
+  replace(
+    ui.feed,
+    h("h2", {}, "En direct"),
+    items.length
+      ? h(
+          "ul",
+          { class: "gd-feed" },
+          items.map((e) =>
+            h(
+              "li",
+              { class: e.type === "validated" ? "" : "gd-help" },
+              new Date(e.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
+              " · ",
+              e.type === "validated" ? e.text : `${teamName(e.teamId)} : ${e.text}${e.stepId ? ` (${e.stepId})` : ""}`,
+            ),
+          ),
+        )
+      : h("p", { class: "gd-small" }, "Rien pour l'instant."),
+  );
+}
+
+function renderStats() {
+  const c = data.cost;
+  const counts = data.messages;
+  replace(
+    ui.stats,
+    h("h2", {}, "Messages et coût"),
+    h(
+      "table",
+      { class: "gd-table" },
+      h("thead", {}, h("tr", {}, h("th", {}, "Équipe"), game.agents.map((a) => h("th", {}, a.name)))),
+      h(
+        "tbody",
+        {},
+        data.teams.map((t) => h("tr", {}, h("td", {}, t.name), game.agents.map((a) => h("td", {}, String(counts[t.id]?.[a.id] ?? 0))))),
+      ),
+    ),
+    h("p", { class: "gd-small gd-secret" }, `Appels LLM : ${c.calls} · ${c.hitTokens} tokens en cache, ${c.missTokens} hors cache, ${c.outputTokens} en sortie · ≈ ${c.usd.toFixed(3)} $ (tarif heures creuses)`),
+  );
+}
+
+function buildNote() {
+  const area = h("textarea", { class: "gd-textarea", maxlength: 200, rows: 2, "aria-label": "Le mot des animateurs" });
+  ui.noteArea = area;
+  replace(
+    ui.note,
+    h("h2", {}, "Le mot des animateurs"),
+    area,
+    h(
+      "div",
+      { class: "gd-row-actions", style: "margin-top:0.5rem" },
+      h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("note", { text: area.value }) }, "Publier"),
+      h("button", { class: "gd-btn", onclick: () => ((area.value = ""), act("note", { text: "" })) }, "Effacer"),
+    ),
+  );
+}
+
+function renderNote() {
+  if (document.activeElement !== ui.noteArea && ui.noteArea.value !== (data.state.hostNote ?? "")) ui.noteArea.value = data.state.hostNote ?? "";
+}
+
+// Teams panel: rebuilt only when nothing in it has focus, so typing is never lost.
+let teamsSig = "";
+function renderTeams() {
+  if (ui.teams.contains(document.activeElement) && document.activeElement !== document.body) return;
+  const sig = JSON.stringify([data.teams, data.unassigned, data.state.teamsLocked]);
+  if (sig === teamsSig) return;
+  teamsSig = sig;
+  const teamForm = (t) => {
+    const name = h("input", { class: "gd-input", value: t?.name ?? "", maxlength: 40, "aria-label": "Nom de l'équipe", placeholder: "Nom de l'équipe" });
+    const color = h("select", { class: "gd-select", "aria-label": "Couleur" }, COLORS.map((c) => h("option", { value: c, selected: c === (t?.color ?? "accent") }, c)));
+    const roster = h("textarea", { class: "gd-textarea", rows: 3, "aria-label": "Prénoms prévus, un par ligne", placeholder: "Prénoms prévus, un par ligne" });
+    roster.value = (t?.roster ?? []).join("\n");
+    const save = () =>
+      act("team_upsert", { ...(t ? { id: t.id } : {}), name: name.value, color: color.value, roster: roster.value.split("\n") }).then(() => {
+        teamsSig = "";
+      });
+    return h(
+      "div",
+      { class: "gd-panel", style: "margin-bottom:0.75rem" },
+      h("div", { class: "gd-row-actions" }, name, color),
+      roster,
+      t
+        ? h(
+            "ul",
+            { class: "gd-feed" },
+            t.players.map((p) =>
+              h("li", {}, p.prenom, " ", moveSelect(p, t.id)),
+            ),
+          )
+        : null,
+      h(
+        "div",
+        { class: "gd-row-actions", style: "margin-top:0.5rem" },
+        h("button", { class: "gd-btn gd-btn--primary gd-btn--small", onclick: save }, t ? "Enregistrer" : "Créer l'équipe"),
+        t ? h("button", { class: "gd-btn gd-btn--small", onclick: () => confirm(`Supprimer ${t.name} ?`) && act("team_delete", { id: t.id }) }, "Supprimer") : null,
+      ),
+    );
+  };
+  replace(
+    ui.teams,
+    h("h2", {}, "Équipes"),
+    h(
+      "p",
+      { class: "gd-row-actions" },
+      h("span", { class: "gd-muted" }, data.state.teamsLocked ? "Équipes verrouillées (vous pouvez encore déplacer un joueur)." : "Équipes ouvertes : les joueurs choisissent la leur."),
+      h("button", { class: "gd-btn gd-btn--small", onclick: () => act("lock_teams", { locked: !data.state.teamsLocked }) }, data.state.teamsLocked ? "Déverrouiller" : "Verrouiller les équipes"),
+    ),
+    data.unassigned.length ? h("p", { class: "gd-help" }, `Sans équipe : ${data.unassigned.map((p) => p.prenom).join(", ")}`) : null,
+    data.teams.map(teamForm),
+    teamForm(null),
+  );
+}
+
+function moveSelect(player, current) {
+  const sel = h("select", { class: "gd-select", style: "width:auto;min-height:32px", "aria-label": `Déplacer ${player.prenom}` }, data.teams.map((t) => h("option", { value: t.id, selected: t.id === current }, t.name)));
+  sel.addEventListener("change", () => act("move_player", { pid: player.pid, teamId: sel.value }).then(() => (teamsSig = "")));
+  return sel;
+}
+
+function renderConversation() {
+  if (ui.conv.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
+  const teamSel = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Équipe" }, h("option", { value: "" }, "Équipe…"), data.teams.map((t) => h("option", { value: t.id, selected: t.id === conv.team }, t.name)));
+  const agentSel = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Agent" }, h("option", { value: "" }, "Agent…"), game.agents.map((a) => h("option", { value: a.id, selected: a.id === conv.agent }, a.name)));
+  const onChange = () => {
+    conv = { team: teamSel.value, agent: agentSel.value };
+    refresh();
+  };
+  teamSel.addEventListener("change", onChange);
+  agentSel.addEventListener("change", onChange);
+  const names = Object.fromEntries(game.agents.map((a) => [a.id, a.name]));
+  const list = data.conversation ?? [];
+  const oldBox = ui.conv.querySelector(".gd-msgs");
+  const keep = oldBox ? { top: oldBox.scrollTop, atBottom: oldBox.scrollHeight - oldBox.scrollTop - oldBox.clientHeight < 40 } : { atBottom: true };
+  replace(
+    ui.conv,
+    h("h2", {}, "Conversation"),
+    h("div", { class: "gd-row-actions" }, teamSel, agentSel),
+    h("div", { class: "gd-msgs", style: "max-height:28rem" }, list.length ? list.map((m) => messageNode(m, document, names)) : h("p", { class: "gd-small" }, conv.team && conv.agent ? "Aucun message." : "Choisissez une équipe et un agent.")),
+  );
+  const box = ui.conv.querySelector(".gd-msgs");
+  box.scrollTop = keep.atBottom ? box.scrollHeight : keep.top;
+}
+
+function renderTools() {
+  replace(
+    ui.tools,
+    h("h2", {}, "Fin de partie"),
+    h(
+      "div",
+      { class: "gd-row-actions" },
+      h(
+        "button",
+        {
+          class: "gd-btn",
+          onclick: async () => {
+            const out = await api.exportGame(g, key).catch((err) => ({ error: err.code }));
+            const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+            const a = h("a", { href: URL.createObjectURL(blob), download: `gameday-${g}-export.json` });
+            a.click();
+            URL.revokeObjectURL(a.href);
+          },
+        },
+        "Exporter (JSON, sans prénoms)",
+      ),
+      h("button", { class: "gd-btn", onclick: () => confirm("Tout effacer : équipes, joueurs, messages, scores ?") && act("reset") }, "Réinitialiser la partie"),
+    ),
+  );
+}
+
+// ---------- loop ----------
+
+async function refresh() {
+  try {
+    data = await api.hostState(g, key, conv.team && conv.agent ? conv : {});
+    polledAt = Date.now();
+    renderHead();
+    renderBoard();
+    renderFeed();
+    renderStats();
+    renderNote();
+    renderTeams();
+    renderConversation();
+  } catch (err) {
+    if (err.code === "unauthorized" || err.code === "host_key_not_configured") {
+      loop?.stop();
+      replace(
+        app,
+        h("p", { class: "gd-lead" }, err.code === "unauthorized" ? "Clé animateur invalide : rouvrez cette page avec …/gameday/host/?g=07#key=VOTRE_CLÉ." : "GAMEDAY_HOST_KEY n'est pas configurée sur Netlify."),
+      );
+      try {
+        localStorage.removeItem(KEY_STORAGE);
+      } catch {
+        /* nothing stored */
+      }
+      return;
+    }
+    ui.status.textContent = errorText(err);
+    throw err;
+  }
+}
+
+async function boot() {
+  if (!key) {
+    replace(app, h("p", { class: "gd-lead" }, "Clé animateur manquante : ouvrez cette page avec …/gameday/host/?g=07#key=VOTRE_CLÉ."));
+    return;
+  }
+  try {
+    game = await api.game(g);
+  } catch (err) {
+    replace(app, h("p", { class: "gd-lead" }, errorText(err)));
+    return;
+  }
+  Object.assign(ui, {
+    head: h("header", { class: "gd-host__top" }),
+    clock: h("span", { class: "gd-clock", style: "margin-left:0" }),
+    status: h("span", { class: "gd-error", role: "status" }),
+    board: h("section", { class: "gd-panel" }),
+    feed: h("section", { class: "gd-panel" }),
+    stats: h("section", { class: "gd-panel" }),
+    note: h("section", { class: "gd-panel gd-controls" }),
+    teams: h("section", { class: "gd-panel gd-controls" }),
+    conv: h("section", { class: "gd-panel gd-secret" }),
+    tools: h("section", { class: "gd-panel gd-controls" }),
+  });
+  buildNote();
+  renderTools();
+  replace(app, ui.head, ui.board, h("div", { class: "gd-grid" }, ui.note, ui.feed, ui.stats), h("div", { class: "gd-grid" }, ui.teams, ui.conv), ui.tools);
+  loop = pacedLoop({
+    role: "host",
+    table: GAMEDAY_DELAYS,
+    tick: refresh,
+    status: () => data?.state.status ?? "lobby",
+    signature: () => JSON.stringify([data?.state, data?.board, data?.events?.length]),
+    onPause: () => (ui.status.textContent = "Rafraîchissement en pause : touchez la page pour reprendre."),
+    onResume: () => (ui.status.textContent = ""),
+  });
+  setInterval(renderClock, 1000);
+}
+
+boot();

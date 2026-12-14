@@ -667,6 +667,7 @@ export function createApi({ store, content, llm, hostKey, now = () => Date.now()
         })),
         unassigned: roster.filter((p) => !teams.some((t) => t.id === p.teamId)).map(({ pid, prenom, teamId }) => ({ pid, prenom, teamId })),
         steps: game.steps,
+        unlockDefs: game.unlocks ?? {},
         records: Object.fromEntries(teams.map((t, i) => [t.id, records[i]])),
         unlocks: Object.fromEntries(
           teams.map((t, i) => [t.id, [...activeUnlocks({ game, flags: flags[i], records: records[i], state, nowMs })]]),
