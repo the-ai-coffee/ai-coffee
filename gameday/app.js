@@ -347,9 +347,10 @@ function stepCard(s) {
 function hintBlock(s) {
   if (s.hint) return h("p", { class: "gd-card__hint" }, `💡 ${s.hint}`);
   if (s.hintCost === null || s.hintCost === undefined) return null;
-  const armed = (hintArmed.get(s.id) ?? 0) > Date.now();
-  const label = armed ? `Confirmer : −${s.hintCost} pts pour l'équipe` : `💡 Indice (−${s.hintCost} pts)`;
-  const btn = h("button", { class: `gd-btn gd-btn--hint${armed ? " gd-btn--armed" : ""}`, type: "button", disabled: ts.state.status !== "running" }, label);
+  const free = s.hintCost === 0;
+  const armed = free || (hintArmed.get(s.id) ?? 0) > Date.now();
+  const label = free ? "💡 Indice (gratuit)" : armed ? `Confirmer : −${s.hintCost} pts pour l'équipe` : `💡 Indice (−${s.hintCost} pts)`;
+  const btn = h("button", { class: `gd-btn gd-btn--hint${armed && !free ? " gd-btn--armed" : ""}`, type: "button", disabled: ts.state.status !== "running" }, label);
   btn.addEventListener("click", async () => {
     if (!armed) {
       hintArmed.set(s.id, Date.now() + HINT_CONFIRM_MS);
