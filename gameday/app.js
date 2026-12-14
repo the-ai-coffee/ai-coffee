@@ -72,8 +72,13 @@ const CAFE_ALT = "La devanture du Café Licorne, porte entrouverte, avec une pan
 const isWaiting = (state) => state.status === "lobby" || !state.phase || state.phase === game.phases[0]?.id;
 
 const phaseOf = (id) => game.phases.find((p) => p.id === id);
-const agentInfo = (id) => game.agents.find((a) => a.id === id);
-const names = () => Object.fromEntries(game.agents.map((a) => [a.id, a.name]));
+// Agents come from team-state only: one that has not arrived yet is a
+// « mystery » entry with no name, so its arrival stays a surprise.
+const agentInfo = (id) => ts?.agents.find((a) => a.id === id);
+const knownNames = new Map(); // agent id → name, kept once seen
+const names = () => Object.fromEntries(knownNames);
+const arrivedAt = new Map(); // agent id → ms when it appeared during this visit
+let seenAgents = null; // ids available at the previous poll (null before the first one)
 const initial = (name) => (name ?? "?").replace(/^M\.\s*/, "").charAt(0).toUpperCase();
 
 // ---------- join ----------
@@ -296,6 +301,10 @@ function renderClock() {
 
 function agentLabel(a, info) {
   const now = Date.now();
+  if (a.mystery) {
+    const from = phaseOf(a.availableFrom);
+    return from ? `Arrive : ${from.label.split(" : ")[0]}` : "Arrive plus tard";
+  }
   if (!a.available) {
     const from = phaseOf(info?.availableFrom);
     return from ? `Arrive : ${from.label.split(" : ")[0]}` : "Pas encore là";
@@ -305,6 +314,16 @@ function agentLabel(a, info) {
   return a.introduced ? (a.role ?? info?.mood ?? "") : "? Demandez-lui qui il est";
 }
 
+/** Notes the agents that just arrived, for the « Nouveau » badge and the reveal animation. */
+function trackArrivals() {
+  const now = ts.agents.filter((a) => a.available).map((a) => a.id);
+  for (const a of ts.agents) if (a.name) knownNames.set(a.id, a.name);
+  if (seenAgents) for (const id of now) if (!seenAgents.has(id)) arrivedAt.set(id, Date.now());
+  seenAgents = new Set(now);
+}
+
+const ARRIVAL_ANIM_MS = 1200;
+
 function renderAgents() {
   if (!selected || !ts.agents.find((a) => a.id === selected)?.available) {
     selected = ts.agents.find((a) => a.available)?.id ?? selected ?? ts.agents[0]?.id ?? null;
@@ -312,13 +331,25 @@ function renderAgents() {
   replace(
     ui.agents,
     ts.agents.map((a) => {
-      const info = agentInfo(a.id);
+      const info = a;
+      if (a.mystery) {
+        return h(
+          "button",
+          { class: "gd-agent gd-agent--mystery", disabled: true, "aria-label": `Agent mystère. ${agentLabel(a, info)}` },
+          h("span", { class: "gd-avatar", "aria-hidden": "true" }, "?"),
+          h("span", { class: "gd-agent__name" }, "Agent mystère"),
+          h("span", { class: "gd-agent__sub" }, agentLabel(a, info)),
+        );
+      }
       const muted = a.mutedUntil && a.mutedUntil > Date.now();
       const count = unread.get(a.id) ?? 0;
+      const since = arrivedAt.has(a.id) ? Date.now() - arrivedAt.get(a.id) : Infinity;
+      const fresh = arrivedAt.has(a.id) && a.id !== selected && !conversations.get(a.id)?.size;
       return h(
         "button",
         {
-          class: "gd-agent",
+          class: `gd-agent${since < ARRIVAL_ANIM_MS ? " gd-agent--arrived" : ""}`,
+          style: since < ARRIVAL_ANIM_MS ? `animation-delay:-${Math.round(since)}ms` : null,
           "aria-pressed": String(a.id === selected),
           disabled: !a.available,
           onclick: () => {
@@ -331,7 +362,13 @@ function renderAgents() {
           },
         },
         h("span", { class: "gd-avatar", style: `background:${tokenColor(info?.color)}`, "aria-hidden": "true" }, a.introduced ? initial(a.name) : "?"),
-        h("span", { class: "gd-agent__name" }, a.name, count && a.id !== selected ? h("span", { class: "gd-badge", "aria-label": `${count} nouveaux` }, String(count)) : null),
+        h(
+          "span",
+          { class: "gd-agent__name" },
+          a.name,
+          count && a.id !== selected ? h("span", { class: "gd-badge", "aria-label": `${count} nouveaux` }, String(count)) : null,
+          fresh ? h("span", { class: "gd-new" }, "Nouveau") : null,
+        ),
         h("span", { class: "gd-agent__sub" }, muted ? `🔇 ${agentLabel(a, info)}` : agentLabel(a, info)),
       );
     }),
@@ -374,7 +411,8 @@ function renderMessages({ scroll = false } = {}) {
 }
 
 function renderCompose() {
-  const a = ts.agents.find((x) => x.id === selected);
+  const found = ts.agents.find((x) => x.id === selected);
+  const a = found?.mystery ? null : found;
   ui.chatTitle.textContent = a ? a.name : "Agents";
   ui.chatSub.textContent = a ? agentLabel(a, agentInfo(selected)) : "";
   ui.typing.textContent = a?.typing ? `${a.name} écrit…` : "";
@@ -521,6 +559,7 @@ async function tick() {
     const added = absorb(next.messages);
     cursor = next.cursor || cursor;
     ts = next;
+    trackArrivals();
     if (isWaiting(ts.state)) renderWait();
     else {
       if (!ui) buildGameView();

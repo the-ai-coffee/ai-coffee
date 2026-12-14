@@ -39,7 +39,7 @@ function readHostKey() {
 }
 
 const key = readHostKey();
-let game = null;
+let game = null; // public game; its agents are filled from host-state
 let data = null;
 let polledAt = 0;
 let busy = false;
@@ -493,6 +493,8 @@ function renderTools() {
 async function refresh() {
   try {
     data = await api.hostState(g, key, conv.team && conv.agent ? conv : {});
+    // the public game names no agent (players get them on arrival): the host's list comes from host-state
+    game.agents = data.agents ?? [];
     polledAt = Date.now();
     renderHead();
     renderBoard();
@@ -527,6 +529,7 @@ async function boot() {
   }
   try {
     game = await api.game(g);
+    game.agents = [];
   } catch (err) {
     replace(app, h("p", { class: "gd-lead" }, errorText(err)));
     return;

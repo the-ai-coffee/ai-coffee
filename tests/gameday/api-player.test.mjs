@@ -102,7 +102,7 @@ test("team-state lists agents with availability and the visible steps", async ()
   assert.ok(s.agents.every((a) => a.available === false));
   await host("start_phase", { phase: "c1" });
   s = await teamState(pid);
-  assert.deepEqual(s.agents.map((a) => [a.id, a.available, a.introduced]), [["paul", true, false], ["nova", false, false]]);
+  assert.deepEqual(s.agents.map((a) => [a.id, a.available, a.introduced]), [["paul", true, false], ["mystery-2", false, false]]);
   assert.equal(s.agents[0].role, undefined, "the role shows once the agent introduced itself");
   assert.deepEqual(s.steps, [
     { id: "c1.5", question: "Code d'autorisation ?", points: 100, status: "todo", lockedUntil: 0, value: null, hintCost: 30, hint: null },
@@ -263,4 +263,29 @@ test("an untimed phase has no clock and keeps accepting answers until the host m
   assert.equal(ts.state.status, "running");
   assert.equal((await answer(pid, "c1.5", "OKF-2207")).status, 200);
   assert.equal((await host("extend", { deltaSec: 120 })).status, 200, "+2 min is a harmless no-op");
+});
+
+test("an agent that has not arrived yet stays a mystery: no id, name, role or colour", async () => {
+  const { host, join, teamState, withTeams } = setup();
+  await withTeams();
+  const { pid } = await join("Mike");
+  await host("start_phase", { phase: "c1" });
+  let s = await teamState(pid);
+  const mystery = s.agents[1];
+  assert.deepEqual(mystery, { id: "mystery-2", name: null, mystery: true, available: false, availableFrom: "boss", introduced: false, mutedUntil: null, typing: false });
+  assert.ok(!JSON.stringify(s.agents).toLowerCase().includes("nova"));
+  assert.deepEqual([s.agents[0].name, s.agents[0].color, s.agents[0].mystery], ["Paul", "ink-2", undefined]);
+  await host("start_phase", { phase: "boss" });
+  s = await teamState(pid);
+  assert.deepEqual([s.agents[1].id, s.agents[1].name, s.agents[1].available], ["nova", "Nova", true]);
+});
+
+test("the public game names no agent; the host gets them in host-state", async () => {
+  const { call, host } = setup();
+  const g = (await call("GET", "game")).body;
+  assert.equal(g.agents, undefined);
+  const hs = (await call("GET", "host-state", undefined, "secret")).body;
+  assert.deepEqual(hs.agents.map((a) => a.id), ["paul", "nova"]);
+  assert.equal(hs.agents[1].name, "Nova");
+  void host;
 });

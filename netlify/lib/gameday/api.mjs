@@ -487,12 +487,20 @@ export function createApi({
 
       const untilOf = (rows, agent) => rows.find((r) => r.rest === agent)?.value.until ?? 0;
       const introduced = flags?.introduced ?? [];
-      const agents = game.agents.map(content.agent).filter(Boolean).map((a) => {
+      // An agent that has not arrived yet is a mystery: its arrival is a surprise,
+      // so neither its id nor its name, colour or mood leave the server.
+      const agents = game.agents.map(content.agent).filter(Boolean).map((a, i) => {
+        const available = state.phase !== null && agentAvailable(game, a, state.phase);
+        if (!available) {
+          return { id: `mystery-${i + 1}`, name: null, mystery: true, available: false, availableFrom: a.availableFrom ?? null, introduced: false, mutedUntil: null, typing: false };
+        }
         const mutedUntil = untilOf(mutes, a.id);
         const entry = {
           id: a.id,
           name: a.name,
-          available: state.phase !== null && agentAvailable(game, a, state.phase),
+          color: a.color,
+          mood: a.mood,
+          available: true,
           introduced: introduced.includes(a.id),
           mutedUntil: mutedUntil > nowMs ? mutedUntil : null,
           typing: untilOf(typing, a.id) > nowMs,
@@ -774,6 +782,7 @@ export function createApi({
         steps: game.steps,
         unlockDefs: game.unlocks ?? {},
         teamPresets: game.teamPresets ?? [],
+        agents: game.agents.map(content.agent).filter(Boolean).map(({ id, name, mood, color, availableFrom }) => ({ id, name, mood, color, availableFrom })),
         records: Object.fromEntries(teams.map((t, i) => [t.id, records[i]])),
         unlocks: Object.fromEntries(
           teams.map((t, i) => [t.id, [...activeUnlocks({ game, flags: flags[i], records: records[i], state, nowMs })]]),

@@ -206,3 +206,15 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .gd-panel--dirty { border-color: var(--accent) !important; border-style: dashed !important; }
 .gd-dirty { color: var(--accent); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .gd-toast { animation: none; transition: none; } }
+
+/* ---------- mystery agents and their arrival ---------- */
+.gd-agent--mystery .gd-avatar { background: repeating-linear-gradient(45deg, var(--ink-3), var(--ink-3) 4px, var(--ink-2) 4px, var(--ink-2) 8px); color: var(--paper-3); }
+.gd-agent--mystery .gd-agent__name { font-style: italic; color: var(--ink-2); }
+.gd-agent--arrived { animation: gd-arrive 1.2s ease-out; }
+.gd-new { margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: var(--accent); color: var(--paper-3); font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; vertical-align: middle; }
+@keyframes gd-arrive {
+  0% { opacity: 0; transform: scale(0.85) rotate(-2deg); box-shadow: 0 0 0 0 transparent; }
+  40% { opacity: 1; transform: scale(1.05) rotate(1deg); box-shadow: 0 0 0 4px color-mix(in oklch, var(--accent-soft) 70%, transparent); }
+  100% { transform: none; box-shadow: 0 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .gd-agent--arrived { animation: none; } }
