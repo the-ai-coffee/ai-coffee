@@ -12,7 +12,7 @@
     "quiz:export": "node scripts/quiz-export.mjs",
     "quiz:simulate": "node scripts/quiz-simulate.mjs",
     "gameday:validate": "node scripts/gameday-validate.mjs",
-    "gameday:rehearse": "node --env-file=.env scripts/gameday-rehearse.mjs"
+    "gameday:rehearse": "node --env-file-if-exists=.env scripts/gameday-rehearse.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.4"
