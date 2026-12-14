@@ -1,0 +1,51 @@
+// Step visibility, answer checking and scoring. Pure functions: the API
+// reads the records from Blobs, calls these, and writes the result back with
+// a conditional write so two teammates can never score the same step twice.
+
+import { matchesAccept, normalizeAnswer } from "../../../gameday/lib/normalize.js";
+
+/** Lockout after a wrong answer, per team and step. */
+export const LOCK_MS = 15000;
+
+const isValidated = (record) => record?.status === "validated";
+
+/**
+ * Steps of a phase that the team can see: a step with `after` only shows
+ * once that step is validated.
+ */
+export function visibleSteps(game, phaseId, records = {}) {
+  return game.steps.filter((s) => s.phase === phaseId && (!s.after || isValidated(records[s.after])));
+}
+
+function isRight(game, step, value, records) {
+  if (Array.isArray(step.accept)) return matchesAccept(value, step.accept);
+  const pool = game.sets?.[step.set];
+  if (!Array.isArray(pool) || !matchesAccept(value, pool)) return false;
+  const answer = normalizeAnswer(value);
+  // a value counts once per set: another validated step already used it
+  return !game.steps.some(
+    (other) => other.id !== step.id && other.set === step.set && isValidated(records[other.id]) && records[other.id].value === answer,
+  );
+}
+
+/**
+ * @returns {{ result: "validated" | "wrong" | "locked" | "already_validated", record: object }}
+ *   `record` is the record to store; it is the input record when nothing changes.
+ */
+export function checkAnswer({ game, step, value, record, records = {}, nowMs, by = null }) {
+  if (isValidated(record)) return { result: "already_validated", record };
+  if (nowMs < (record.lockedUntil ?? 0)) return { result: "locked", record };
+  const attempts = (record.attempts ?? 0) + 1;
+  if (isRight(game, step, value, records)) {
+    return {
+      result: "validated",
+      record: { ...record, status: "validated", attempts, value: normalizeAnswer(value), by, at: new Date(nowMs).toISOString() },
+    };
+  }
+  return { result: "wrong", record: { ...record, attempts, lockedUntil: nowMs + LOCK_MS } };
+}
+
+/** Sum of the points of the validated steps. Unknown step ids count for nothing. */
+export function teamScore(game, records = {}) {
+  return game.steps.reduce((sum, s) => sum + (isValidated(records[s.id]) ? s.points : 0), 0);
+}
