@@ -53,7 +53,7 @@ Dashboard animateur ─────┼──►  /api/gameday/*  ─────
   /gameday/screen/?g=07
 ```
 
-Tout le savoir du jeu (réponses, prompts système, jeux de données, indices) reste côté serveur. Le client ne reçoit que des textes de questions, des messages déjà générés et des états.
+Tout le savoir du jeu (réponses, prompts système, jeux de données) reste côté serveur. Un indice ne part vers une équipe que quand elle l'achète. Le client ne reçoit que des textes de questions, des messages déjà générés, les indices achetés et des états.
 
 ### Déroulé dans Google Meet
 
@@ -242,6 +242,11 @@ Vanilla JS en modules ES, sans build, comme `quiz/`.
 
 ## 7. Contenu : `gameday-data/`
 
+### Prise en main et indices payants
+
+- **Prise en main** : une phase notée d'une minute juste après l'accueil. Seule Léa est disponible ; elle donne le mot de passe « TOP DÉPART » dès qu'on lui dit bonjour. L'étape vaut 100 points et son indice est gratuit, pour apprendre le bouton. Elle vérifie que chaque équipe sait écrire à un agent et valider une réponse, et elle fige les équipes.
+- **Indices payants** : chaque carte d'étape propose son indice contre 30 % de ses points, arrondis à la dizaine (`hintCost` par étape pour un autre montant). Deux clics pour confirmer. L'indice acheté est visible par toute l'équipe, et son coût est retiré du score même si l'étape n'est pas validée. Le drapeau vit dans l'enregistrement de l'étape, protégé par la même écriture conditionnelle que les réponses. Un indice ne doit jamais contenir la réponse (vérifié par le validateur). « Coup de pouce » de l'animateur reste gratuit.
+
 ### Fil rouge et révélations
 
 Le concurrent Robusta Cloud ne doit pas être nommé avant le challenge 4. Au challenge 2, la destination de Nova est un serveur anonyme, BOREAL-7, et Sam (la clé n°7, ses mensonges) reste le suspect principal jusqu'au challenge 3. Le challenge 4 relie BOREAL-7 à la chambre froide de Robusta et révèle que Gina Rossi a été payée. Au boss, Nova confirme que personne ne l'a enlevée : elle est partie seule en obéissant à une instruction cachée (injection de prompt). Les textes de communication (teaser, pitch) ne citent pas Robusta.
@@ -260,7 +265,7 @@ Michael demande que l'Afrique figure dans les inspirations. Lecture retenue : l'
 - `gameday-data/agents/{id}.md` : personnalité, savoir par niveau de déblocage, condition pour parler, exemples de réponse à « Qui es-tu ? ».
 - `gameday-data/games/index.mjs` : registre importé et embarqué au build, comme `quiz-data/sessions/index.mjs`.
 - `netlify.toml` : 404 forcé sur `/gameday-data/*`.
-- `scripts/gameday-validate.mjs` (`pnpm gameday:validate`) : schéma, unicité des id, points par phase cohérents avec le programme (total **2 550**), `accept` non vides et sans collision après normalisation, `dataset` et colonnes existants, chaque étape a un agent détenteur, chaque secret n'apparaît que dans le savoir de son agent.
+- `scripts/gameday-validate.mjs` (`pnpm gameday:validate`) : schéma, unicité des id, points par phase cohérents avec le programme (total **2 650**), `accept` non vides et sans collision après normalisation, `dataset` et colonnes existants, chaque étape a un agent détenteur, chaque secret n'apparaît que dans le savoir de son agent.
 
 ## 8. Sécurité et données : synthèse
 

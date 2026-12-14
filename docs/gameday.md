@@ -60,7 +60,7 @@ Le roster des inscrits **n'est jamais commité** : il se saisit dans le dashboar
 1. Ouvrir le dashboard → panneau **Équipes** → une fiche par équipe : nom, couleur, prénoms prévus (un par ligne). 3 à 4 équipes de 3 à 5 joueurs.
 2. À l'arrivée, un joueur qui tape un prénom du roster rejoint son équipe automatiquement (« L'équipe prévue pour moi »). Sinon il choisit dans la liste.
 3. Les 5 minutes d'ajustement : déplacer un joueur avec le menu à côté de son prénom, créer ou renommer une équipe. Supprimer n'est possible que pour une équipe vide.
-4. Lancer l'échauffement **verrouille** les équipes (bouton « Déverrouiller » si besoin). Les messages déjà envoyés restent dans l'ancienne équipe.
+4. Lancer la prise en main **verrouille** les équipes (bouton « Déverrouiller » si besoin). Les messages déjà envoyés restent dans l'ancienne équipe.
 
 ------
 
@@ -69,6 +69,7 @@ Le roster des inscrits **n'est jamais commité** : il se saisit dans le dashboar
 | Heure | Phase (bouton « Lancer ») | Meet | À faire |
 |---|---|---|---|
 | 20:00 | Accueil | salle principale | partager l'écran public, faire rejoindre `/gameday/?g=07`, ajuster les équipes |
+| 20:14 | Prise en main (1 min, 100 pts) | salle principale | chaque équipe demande « Qui es-tu ? » à Léa et saisit son mot de passe ; l'indice est gratuit. Une équipe sans ✓ a un souci de connexion : la dépanner avant d'ouvrir les salles (+2 min si besoin) |
 | 20:15 | Échauffement | ouvrir les salles de sous-groupe | rappeler « Qui es-tu ? » ; publier un mot des animateurs |
 | 20:30 | Challenge 1 | salles | surveiller « à aider » (6 min sans étape) |
 | 20:50 | Challenge 2 | salles | le code OKF-2207 arrive seul après 2 min ; sinon « Donner le code » |
@@ -80,6 +81,8 @@ Le roster des inscrits **n'est jamais commité** : il se saisit dans le dashboar
 | 22:22 | Podium | salle principale | « Dégeler le classement », puis exporter |
 
 Les joueurs sont en salle de sous-groupe et ne voient pas l'écran partagé : le chrono, leur rang et « Le mot des animateurs » s'affichent aussi sur leur écran d'équipe.
+
+**Indices payants** : chaque carte d'étape propose son indice contre 30 % de ses points (arrondis à la dizaine), confirmé en deux clics et visible par toute l'équipe. Le coût est retiré du score, même si l'étape n'est pas validée ensuite. Le dashboard marque 💡 les indices achetés. « Coup de pouce » reste gratuit : c'est le geste de l'animateur.
 
 **Boutons utiles** : Pause / Reprendre (le chrono s'arrête vraiment), +2 min / −1 min, « Coup de pouce » (publie l'indice de l'étape ouverte dans le chat de l'équipe, signé « Animateurs »), Chaos (agent muet 3 min pour une équipe), Mode projection (masque réponses et boutons avant de partager le dashboard).
 

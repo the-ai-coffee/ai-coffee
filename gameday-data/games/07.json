@@ -5,8 +5,14 @@
     {
       "id": "lobby",
       "label": "Accueil",
-      "durationSec": 900,
+      "durationSec": 840,
       "scored": false
+    },
+    {
+      "id": "ready",
+      "label": "Prise en main",
+      "durationSec": 60,
+      "scored": true
     },
     {
       "id": "warmup",
@@ -74,8 +80,9 @@
     "nova"
   ],
   "points": {
-    "total": 2550,
+    "total": 2650,
     "perPhase": {
+      "ready": 100,
       "warmup": 150,
       "c1": 500,
       "c2": 450,
@@ -85,6 +92,20 @@
     }
   },
   "steps": [
+    {
+      "id": "ready.1",
+      "phase": "ready",
+      "points": 100,
+      "holder": "lea",
+      "question": "Quel mot de passe Léa vous donne-t-elle ?",
+      "accept": [
+        "TOP DÉPART",
+        "top depart",
+        "top-départ"
+      ],
+      "hint": "Cliquez sur Léa dans la liste des agents, puis sur le bouton « Qui es-tu ? ». Recopiez son mot de passe ici.",
+      "hintCost": 0
+    },
     {
       "id": "w.1",
       "phase": "warmup",
