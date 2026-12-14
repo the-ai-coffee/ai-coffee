@@ -61,14 +61,36 @@ const initial = (name) => (name ?? "?").replace(/^M\.\s*/, "").charAt(0).toUpper
 
 // ---------- join ----------
 
+// The join form refreshes the team list: the host often creates the teams
+// after players have opened the page.
+const JOIN_REFRESH_MS = 3000;
+let joinTimer = null;
+
+function stopJoinRefresh() {
+  clearInterval(joinTimer);
+  joinTimer = null;
+}
+
 function renderJoin(error = "") {
+  stopJoinRefresh();
   const prenom = h("input", { id: "prenom", class: "gd-input", maxlength: 30, autocomplete: "given-name", required: true, value: me?.prenom ?? "" });
-  const team = h(
-    "select",
-    { id: "team", class: "gd-select" },
-    h("option", { value: "" }, "L'équipe prévue pour moi"),
-    game.teams.map((t) => h("option", { value: t.id }, t.name)),
-  );
+  const team = h("select", { id: "team", class: "gd-select" });
+  const noTeams = h("p", { class: "gd-small", role: "status" });
+  const fillTeams = (teams) => {
+    const picked = team.value;
+    replace(team, h("option", { value: "" }, "L'équipe prévue pour moi"), teams.map((t) => h("option", { value: t.id }, t.name)));
+    if (teams.some((t) => t.id === picked)) team.value = picked;
+    noTeams.textContent = teams.length ? "" : "Aucune équipe pour l'instant : les animateurs les créent. La liste se met à jour toute seule.";
+  };
+  fillTeams(game.teams);
+  joinTimer = setInterval(async () => {
+    try {
+      game = await api.game(g);
+      if (document.activeElement !== team) fillTeams(game.teams);
+    } catch {
+      // keep the current list; the next refresh tries again
+    }
+  }, JOIN_REFRESH_MS);
   const err = h("p", { class: "gd-error", role: "alert" }, error);
   const submit = h("button", { class: "gd-btn gd-btn--primary", type: "submit" }, "Rejoindre");
   const form = h(
@@ -82,6 +104,7 @@ function renderJoin(error = "") {
         submit.disabled = true;
         try {
           me = await api.join(g, clean, team.value || undefined);
+          stopJoinRefresh();
           store.set(me);
           startGame();
         } catch (ex) {
@@ -100,6 +123,7 @@ function renderJoin(error = "") {
       { class: "gd-field" },
       h("label", { for: "team" }, "Votre équipe"),
       team,
+      noTeams,
       h("span", { class: "gd-small" }, "Laissez « L'équipe prévue » si vous vous êtes inscrit : on vous place automatiquement."),
     ),
     h("p", { class: "gd-notice" }, "Vos messages sont envoyés à une IA (DeepSeek). N'y mettez aucune information personnelle."),
