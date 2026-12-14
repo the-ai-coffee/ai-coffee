@@ -69,6 +69,7 @@ const DONE = {
   teams_setup: "Équipes créées et joueurs répartis",
   lock_teams: "Verrouillage mis à jour",
   move_player: "Joueur déplacé",
+  auto_advance: "Enchaînement automatique mis à jour",
   reset: "Partie réinitialisée",
 };
 
@@ -127,6 +128,7 @@ function renderHead() {
   const st = data.state;
   const idx = game.phases.findIndex((p) => p.id === st.phase);
   const next = game.phases[idx + 1];
+  const auto = st.autoAdvance !== false;
   const phasePick = h(
     "select",
     { class: "gd-select", "aria-label": "Lancer une autre phase", style: "width:auto" },
@@ -145,7 +147,7 @@ function renderHead() {
     h(
       "div",
       { class: "gd-row-actions gd-controls" },
-      next ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("start_phase", { phase: next.id }) }, `Lancer : ${next.label}`) : null,
+      next ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("start_phase", { phase: next.id }) }, `${auto && st.status === "running" ? "Lancer maintenant" : "Lancer"} : ${next.label}`) : null,
       st.status === "running" ? h("button", { class: "gd-btn", onclick: () => act("pause") }, "Pause") : null,
       st.status === "paused" ? h("button", { class: "gd-btn", onclick: () => act("resume") }, "Reprendre") : null,
       st.status === "running" || st.status === "paused"
@@ -153,7 +155,13 @@ function renderHead() {
         : null,
       st.frozen ? h("button", { class: "gd-btn gd-btn--accent", onclick: () => act("unfreeze") }, "Dégeler le classement") : h("button", { class: "gd-btn", onclick: () => act("freeze") }, "Geler le classement"),
       phasePick,
+      h(
+        "button",
+        { class: `gd-btn gd-btn--small${auto ? " gd-btn--armed" : ""}`, "aria-pressed": String(auto), title: "Une phase passe toute seule à la suivante à la fin de son chrono ; la prise en main, quand toutes les équipes ont validé", onclick: () => act("auto_advance", { on: !auto }) },
+        auto ? "Enchaînement auto : activé" : "Enchaînement auto : désactivé",
+      ),
     ),
+    auto && next && st.status === "running" ? h("span", { class: "gd-small" }, `Ensuite : ${next.label}, automatiquement`) : null,
     h("button", { class: "gd-btn gd-btn--small", onclick: () => toggleProjection() }, projection ? "Quitter la projection" : "Mode projection"),
     ui.status,
   );

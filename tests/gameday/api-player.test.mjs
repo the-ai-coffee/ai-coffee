@@ -166,6 +166,7 @@ test("answers after the deadline are refused", async () => {
   await withTeams();
   const { pid } = await join("Mike");
   assert.deepEqual(await answer(pid, "c1.5", "OKF-2207"), { status: 409, body: { error: "phase_closed" } });
+  await host("auto_advance", { on: false }); // otherwise c2 starts and takes over
   await host("start_phase", { phase: "c1" });
   clock.advance(1200 * 1000);
   assert.deepEqual(await answer(pid, "c1.5", "OKF-2207"), { status: 409, body: { error: "phase_closed" } });

@@ -67,7 +67,9 @@ Le roster des inscrits **n'est jamais commité** : il se saisit dans le dashboar
 
 ## 🎬 Déroulé du 22 décembre (20:00, heures creuses DeepSeek)
 
-| Heure | Phase (bouton « Lancer ») | Meet | À faire |
+**Enchaînement automatique** (activé par défaut, bouton dans l'en-tête du dashboard) : à la fin de son chrono, chaque phase passe toute seule à la suivante, pour toutes les équipes en même temps. La prise en main, sans chrono, se termine dès que chaque équipe qui a des joueurs a validé. « Lancer maintenant » avance plus tôt ; Pause arrête aussi l'enchaînement. Il suffit donc de lancer l'Accueil à 20:00.
+
+| Heure | Phase (automatique, ou « Lancer maintenant ») | Meet | À faire |
 |---|---|---|---|
 | 20:00 | Accueil | salle principale | partager l'écran public, faire rejoindre `/gameday/?g=07`, ajuster les équipes |
 | 20:14 | Prise en main (sans chrono, 100 pts) | salle principale | l'écran d'enquête s'ouvre pour tous ; chaque équipe demande « Qui es-tu ? » à Léa et saisit son mot de passe ; l'indice est gratuit. Pas de chrono : la phase reste ouverte jusqu'à « Lancer » l'Échauffement. Attendre le ✓ de chaque équipe ; une équipe sans ✓ a un souci de connexion, la dépanner d'abord |

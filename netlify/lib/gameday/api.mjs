@@ -57,6 +57,7 @@ const INITIAL_STATE = Object.freeze({
   frozenAt: null, // ms; the public feed stops here while the board is frozen
   hostNote: null,
   teamsLocked: false,
+  autoAdvance: true, // a phase hands over to the next one on its own (see settle)
 });
 
 const rndHex = (n) => {
@@ -159,7 +160,65 @@ export function createApi({
     throw new HttpError(409, "busy");
   }
 
-  const readState = async (g) => ({ ...INITIAL_STATE, ...((await getJSON(k.state(g))) ?? {}) });
+  /**
+   * The game state, with the phase chain applied: a timed phase whose clock
+   * ran out hands over to the next one, which starts when the previous one
+   * ended (so every reader computes the same clock). With `checkDone`, an
+   * untimed phase with steps also ends once every team that has players has
+   * validated all of them; that check reads every team's records, so only
+   * the host and screen polls ask for it. No timer runs anywhere: the first
+   * read after the deadline does the hand-over, with a conditional write so
+   * concurrent readers agree on one result.
+   */
+  async function readState(g, game, { checkDone = false } = {}) {
+    const cur = await store.getWithMetadata(k.state(g), { type: "json" });
+    const state = { ...INITIAL_STATE, ...(cur?.data ?? {}) };
+    if (!game || !state.autoAdvance || state.status !== "running") return state;
+    const nowMs = now();
+    let next = state;
+    for (let guard = 0; guard < game.phases.length && next.status === "running"; guard++) {
+      const index = game.phases.findIndex((p) => p.id === next.phase);
+      const following = game.phases[index + 1];
+      if (index < 0 || !following) break;
+      let endAt;
+      if (Number.isFinite(next.durationSec)) {
+        if (remainingSec(next, nowMs) > 0) break;
+        endAt = next.startedAt + (next.durationSec + (next.pausedTotalSec ?? 0)) * 1000;
+      } else {
+        if (!checkDone || !(await everyTeamDone(g, game, next.phase))) break;
+        endAt = nowMs;
+      }
+      next = await enterPhase(g, game, next, following, endAt);
+    }
+    if (next === state) return state;
+    const res = await store.setJSON(k.state(g), next, cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
+    // another reader handed over first: its result wins
+    return res.modified ? next : { ...INITIAL_STATE, ...((await getJSON(k.state(g))) ?? {}) };
+  }
+
+  /** True when every team with at least one player has validated every step of the phase. */
+  async function everyTeamDone(g, game, phaseId) {
+    const steps = game.steps.filter((s) => s.phase === phaseId);
+    if (!steps.length) return false;
+    const players = await readAll(k.players(g));
+    const teamIds = [...new Set(players.map((p) => p.value.teamId))];
+    if (!teamIds.length) return false;
+    const records = await Promise.all(teamIds.map((t) => readRecords(g, t)));
+    return records.every((r) => steps.every((s) => r[s.id]?.status === "validated"));
+  }
+
+  /** The state once `phase` starts at `atMs`: shared by « Lancer » and the chain. */
+  async function enterPhase(g, game, state, phase, atMs) {
+    const next = { ...state, ...startPhase(phase, atMs) };
+    if (phase.durationSec === 0) next.status = "ended";
+    // Leaving the first phase (the lobby) fixes the teams; the host can still move players.
+    if (game.phases.indexOf(phase) > 0) next.teamsLocked = true;
+    if (phase.freezeBoard && state.frozenBoard === null) {
+      next.frozenBoard = await liveBoard(g, game, await readTeams(g));
+      next.frozenAt = atMs;
+    }
+    return next;
+  }
   const writeState = (g, state) => store.setJSON(k.state(g), state);
 
   async function readTeams(g) {
@@ -191,6 +250,7 @@ export function createApi({
       remainingSec: remainingSec(state, nowMs),
       frozen: state.frozenBoard !== null,
       hostNote: state.hostNote,
+      autoAdvance: state.autoAdvance !== false,
     };
   }
 
@@ -284,16 +344,15 @@ export function createApi({
       const phase = game.phases.find((p) => p.id === body.phase);
       if (!phase) throw new HttpError(404, "unknown_phase");
       const nowMs = now();
-      const next = { ...state, ...startPhase(phase, nowMs) };
-      if (phase.durationSec === 0) next.status = "ended";
-      // Leaving the first phase (the lobby) fixes the teams; the host can still move players.
-      if (game.phases.indexOf(phase) > 0) next.teamsLocked = true;
-      if (phase.freezeBoard && state.frozenBoard === null) {
-        next.frozenBoard = await liveBoard(g, game, await readTeams(g));
-        next.frozenAt = nowMs;
-      }
+      const next = await enterPhase(g, game, state, phase, nowMs);
       await writeState(g, next);
       return publicState(next, nowMs);
+    },
+    async auto_advance({ g, body, state }) {
+      if (typeof body.on !== "boolean") throw new HttpError(400, "invalid_auto_advance");
+      const next = { ...state, autoAdvance: body.on };
+      await writeState(g, next);
+      return publicState(next, now());
     },
     async pause({ g, state }) {
       if (state.status !== "running") throw new HttpError(409, "not_running");
@@ -434,7 +493,7 @@ export function createApi({
 
   const routes = {
     async "GET game"({ g, game }) {
-      const [state, teams] = await Promise.all([readState(g), readTeams(g)]);
+      const [state, teams] = await Promise.all([readState(g, game), readTeams(g)]);
       return {
         ...content.publicGame(game),
         teams: teams.map(({ id, name, color }) => ({ id, name, color })),
@@ -442,11 +501,11 @@ export function createApi({
       };
     },
 
-    async "POST join"({ g, req }) {
+    async "POST join"({ g, game, req }) {
       const body = await readBody(req);
       const prenom = cleanText(body.prenom, MAX_PRENOM);
       if (!prenom) throw new HttpError(400, "invalid_prenom");
-      const [state, teams, { blobs }] = await Promise.all([readState(g), readTeams(g), store.list({ prefix: k.players(g) })]);
+      const [state, teams, { blobs }] = await Promise.all([readState(g, game), readTeams(g), store.list({ prefix: k.players(g) })]);
       if (blobs.length >= MAX_PLAYERS) throw new HttpError(403, "game_full");
       const wanted = normalizeAnswer(prenom);
       const rosterTeam = teams.find((t) => t.roster.some((p) => normalizeAnswer(p) === wanted));
@@ -468,7 +527,7 @@ export function createApi({
       const nowMs = now();
       const [team, state, records, flags, mutes, typing, board, msgList] = await Promise.all([
         requireTeam(g, t),
-        readState(g),
+        readState(g, game),
         readRecords(g, t),
         getJSON(k.flags(g, t)),
         readAll(k.mutes(g, t)),
@@ -546,7 +605,7 @@ export function createApi({
       const body = await readBody(req);
       const player = await requirePlayer(g, body.pid);
       const t = player.teamId;
-      const state = await readState(g);
+      const state = await readState(g, game);
       const phase = game.phases.find((p) => p.id === state.phase);
       if (!phase?.scored || !isOpen(state, now())) throw new HttpError(409, "phase_closed");
       const step = game.steps.find((s) => s.id === body.stepId);
@@ -604,7 +663,7 @@ export function createApi({
       const t = player.teamId;
       const step = game.steps.find((s) => s.id === body.stepId);
       if (!step || !step.hint) throw new HttpError(404, "unknown_step");
-      const state = await readState(g);
+      const state = await readState(g, game);
       const phase = game.phases.find((p) => p.id === state.phase);
       if (!phase?.scored || !isOpen(state, now())) throw new HttpError(409, "phase_closed");
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -633,7 +692,7 @@ export function createApi({
       const t = player.teamId;
       const agent = game.agents.includes(body.agent) ? content.agent(body.agent) : null;
       if (!agent) throw new HttpError(404, "unknown_agent");
-      const state = await readState(g);
+      const state = await readState(g, game);
       const nowMs = now();
       if (!isOpen(state, nowMs)) throw new HttpError(409, "phase_closed");
       if (!agentAvailable(game, agent, state.phase)) throw new HttpError(403, "agent_unavailable");
@@ -728,8 +787,8 @@ export function createApi({
       }
     },
 
-    async "GET screen-state"({ g }) {
-      const [state, board, events] = await Promise.all([readState(g), getJSON(k.board(g)), readEvents(g, 40)]);
+    async "GET screen-state"({ g, game }) {
+      const [state, board, events] = await Promise.all([readState(g, game, { checkDone: true }), getJSON(k.board(g)), readEvents(g, 40)]);
       return {
         state: publicState(state, now()),
         board: state.frozenBoard ?? board ?? [],
@@ -747,7 +806,7 @@ export function createApi({
       requireHost(req);
       const nowMs = now();
       const [state, teams, players, snapshot, cost, counts, events] = await Promise.all([
-        readState(g),
+        readState(g, game, { checkDone: true }),
         readTeams(g),
         readAll(k.players(g)),
         getJSON(k.board(g)),
@@ -807,7 +866,7 @@ export function createApi({
       const body = await readBody(req);
       const action = Object.hasOwn(actions, body.action) ? actions[body.action] : null;
       if (!action) throw new HttpError(400, "invalid_action");
-      return action({ g, game, body, state: await readState(g) });
+      return action({ g, game, body, state: await readState(g, game) });
     },
 
     async "GET export"({ g, game, req }) {
