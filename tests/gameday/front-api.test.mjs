@@ -39,12 +39,12 @@ test("HTTP errors keep their code and extra fields", async (t) => {
   await assert.rejects(api.message("07", "p1", "paul", "x"), (e) => e instanceof ApiError && e.status === 429 && e.code === "slow_down" && e.retryInMs === 1200);
 });
 
-test("a hanging message times out after 30 s", async (t) => {
+test("a hanging message times out after 36 s", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   stubFetch(t, (_u, { signal }) => new Promise((_r, reject) => signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))));
   const pending = api.message("07", "p1", "paul", "x");
   t.mock.timers.tick(MESSAGE_TIMEOUT_MS);
-  assert.equal(MESSAGE_TIMEOUT_MS, 30000);
+  assert.equal(MESSAGE_TIMEOUT_MS, 36000);
   await assert.rejects(pending, (e) => e.status === 0 && e.code === "timeout");
 });
 
