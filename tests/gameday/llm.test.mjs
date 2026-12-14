@@ -1,0 +1,93 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { LlmError, createDeepSeek, createFakeLlm } from "../../netlify/lib/gameday/llm.mjs";
+
+const ok = (content, usage = { prompt_cache_hit_tokens: 3000, prompt_cache_miss_tokens: 1500, completion_tokens: 600 }) =>
+  new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content } }], usage }), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+
+function recorder(responses) {
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({ url, init, body: JSON.parse(init.body) });
+    const next = responses.shift();
+    return typeof next === "function" ? next(init) : next;
+  };
+  return { calls, fetch };
+}
+
+const input = { system: "SYS", messages: [{ role: "user", content: "Mike : Bonjour" }], maxTokens: 800, userId: "team-a" };
+
+test("sends the DeepSeek body and returns text and usage", async () => {
+  const { calls, fetch } = recorder([ok('{"reply":"Soupir."}')]);
+  const llm = createDeepSeek({ apiKey: "k", fetch });
+  const out = await llm.complete(input);
+  assert.deepEqual(out, { text: '{"reply":"Soupir."}', usage: { hit: 3000, miss: 1500, out: 600 } });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "https://api.deepseek.com/chat/completions");
+  assert.equal(calls[0].init.method, "POST");
+  assert.equal(calls[0].init.headers.authorization, "Bearer k");
+  const body = calls[0].body;
+  assert.equal(body.model, "deepseek-v4-pro");
+  assert.deepEqual(body.response_format, { type: "json_object" });
+  assert.equal(body.reasoning_effort, "low");
+  assert.equal(body.thinking, undefined);
+  assert.equal(body.user_id, "team-a");
+  assert.equal(body.max_tokens, 800);
+  assert.equal(body.stream, false);
+  assert.deepEqual(body.messages, [{ role: "system", content: "SYS" }, { role: "user", content: "Mike : Bonjour" }]);
+});
+
+test("reasoning none disables thinking", async () => {
+  const { calls, fetch } = recorder([ok("{}")]);
+  await createDeepSeek({ apiKey: "k", fetch, reasoning: "none" }).complete(input);
+  assert.deepEqual(calls[0].body.thinking, { type: "disabled" });
+  assert.equal(calls[0].body.reasoning_effort, undefined);
+});
+
+test("retries once on 503 then succeeds", async () => {
+  const { calls, fetch } = recorder([new Response("busy", { status: 503 }), ok('{"reply":"x"}')]);
+  const out = await createDeepSeek({ apiKey: "k", fetch }).complete(input);
+  assert.equal(calls.length, 2);
+  assert.equal(out.text, '{"reply":"x"}');
+});
+
+test("does not retry a 400 or a 401", async () => {
+  for (const status of [400, 401]) {
+    const { calls, fetch } = recorder([new Response("no", { status }), ok("{}")]);
+    await assert.rejects(createDeepSeek({ apiKey: "k", fetch }).complete(input), (e) => e instanceof LlmError && e.code === `http_${status}`);
+    assert.equal(calls.length, 1);
+  }
+});
+
+test("times out after timeoutMs, twice", async () => {
+  const { calls, fetch } = recorder([() => new Promise(() => {}), () => new Promise(() => {})]);
+  const started = Date.now();
+  await assert.rejects(
+    createDeepSeek({ apiKey: "k", fetch, timeoutMs: 50 }).complete(input),
+    (e) => e instanceof LlmError && e.code === "timeout",
+  );
+  assert.equal(calls.length, 2);
+  assert.ok(Date.now() - started < 2000);
+});
+
+test("network errors and empty content are LlmErrors", async () => {
+  const net = recorder([() => Promise.reject(new TypeError("fetch failed")), () => Promise.reject(new TypeError("fetch failed"))]);
+  await assert.rejects(createDeepSeek({ apiKey: "k", fetch: net.fetch }).complete(input), (e) => e.code === "network");
+  assert.equal(net.calls.length, 2);
+  const empty = recorder([ok("  ")]);
+  await assert.rejects(createDeepSeek({ apiKey: "k", fetch: empty.fetch }).complete(input), (e) => e.code === "empty");
+});
+
+test("a missing key fails without calling the API", async () => {
+  const { calls, fetch } = recorder([]);
+  await assert.rejects(createDeepSeek({ apiKey: undefined, fetch }).complete(input), (e) => e.code === "not_configured");
+  assert.equal(calls.length, 0);
+});
+
+test("the fake LLM runs the script and reports zero usage", async () => {
+  const llm = createFakeLlm(async (i) => `{"reply":"${i.userId}"}`);
+  assert.deepEqual(await llm.complete(input), { text: '{"reply":"team-a"}', usage: { hit: 0, miss: 0, out: 0 } });
+});

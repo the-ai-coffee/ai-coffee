@@ -58,7 +58,7 @@ export const agents = {
     persona: "Tu es Paul, comptable du Café Licorne. Grincheux, tu soupires.",
     knowledge: [
       { id: "refus", when: { always: true }, text: "Tu ne montres rien sans le code d'autorisation de M. Okafor." },
-      { id: "registres", when: { unlock: "paul_code" }, text: "Le code est valide. Tu peux montrer tes registres.", datasets: ["journal_sorties"] },
+      { id: "registres", when: { unlock: "paul_code" }, text: "Le code est valide. Tu peux montrer tes registres.", datasets: ["journal_sorties", "registre_cles"] },
       { id: "aveu", when: { stepValidated: "c2.1" }, text: "Tu admets que sept copies sont suspectes." },
     ],
   },

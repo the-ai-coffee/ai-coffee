@@ -56,5 +56,5 @@ test("knowledgeFor keeps only unlocked items and their datasets", () => {
   assert.deepEqual(k.datasets, []);
   const u = knowledgeFor({ agent: agents.paul, unlocks: new Set(["paul_code"]), records: { "c2.1": validated("7") } });
   assert.deepEqual(u.items.map((i) => i.id), ["refus", "registres", "aveu"]);
-  assert.deepEqual(u.datasets, ["journal_sorties"]);
+  assert.deepEqual(u.datasets, ["journal_sorties", "registre_cles"]);
 });

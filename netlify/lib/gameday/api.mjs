@@ -7,8 +7,12 @@ import { HttpError, json, readBody, requireBearer } from "../shared/http.mjs";
 import { elapsedSec, extend, isOpen, pause, remainingSec, resume, startPhase } from "../../../gameday/lib/clock.js";
 import { normalizeAnswer } from "../../../gameday/lib/normalize.js";
 import { buildBoard } from "./board.mjs";
-import { activeUnlocks, agentAvailable } from "./knowledge.mjs";
+import { leakedStep } from "./guard.mjs";
+import { activeUnlocks, agentAvailable, detectUnlockCode, knowledgeFor } from "./knowledge.mjs";
+import { LlmError, usageUsd } from "./llm.mjs";
+import { HISTORY_LIMIT, buildPrompt, parseAgentOutput } from "./prompts.mjs";
 import { checkAnswer, teamScore, visibleSteps } from "./steps.mjs";
+import { renderTable } from "./tables.mjs";
 
 export const MAX_PLAYERS = 80;
 export const MAX_PRENOM = 30;
@@ -17,6 +21,12 @@ export const MAX_NOTE = 200;
 export const MUTE_MS = 180_000;
 export const STUCK_SEC = 360;
 export const EVENTS_ON_SCREEN = 8;
+export const MAX_MESSAGE = 400;
+export const RATE_MS = 5000;
+export const PHASE_QUOTA = 150;
+export const TYPING_MS = 30_000;
+export const MAX_TOKENS = 800;
+const INTRO_RE = /qui\s*es[-\s]*tu/i;
 // Messages written this recently are sent again on every poll, so one that
 // lands just after a later one is never skipped by the cursor. Clients
 // de-duplicate by id.
@@ -185,6 +195,20 @@ export function createApi({ store, content, llm, hostKey, now = () => Date.now()
 
   const readCost = async (g) => ({ ...EMPTY_COST, ...((await getJSON(k.cost(g))) ?? {}) });
 
+  /** Adds one call's usage to the game's running cost (conditional write). */
+  const addCost = (g, usage) =>
+    update(
+      k.cost(g),
+      (c) => ({
+        calls: c.calls + 1,
+        hitTokens: c.hitTokens + usage.hit,
+        missTokens: c.missTokens + usage.miss,
+        outputTokens: c.outputTokens + usage.out,
+        usd: c.usd + usageUsd(usage),
+      }),
+      EMPTY_COST,
+    );
+
   /** { teamId: { agentId: count } } and { agentId: count }, from key names only. */
   async function messageCounts(g) {
     const { blobs } = await store.list({ prefix: k.msgs(g) });
@@ -198,9 +222,9 @@ export function createApi({ store, content, llm, hostKey, now = () => Date.now()
     return { perTeam, perAgent };
   }
 
-  /** Writes a chat message; returns the stored message. */
-  async function writeMessage(g, teamId, message) {
-    const at = now();
+  /** Writes a chat message; returns the stored message. `atMs` defaults to now. */
+  async function writeMessage(g, teamId, message, atMs = now()) {
+    const at = atMs;
     const suffix = keySuffix(at);
     const stored = { id: `${message.agent}/${suffix}`, at: new Date(at).toISOString(), table: null, by: null, ...message };
     await store.setJSON(k.msg(g, teamId, message.agent, suffix), stored);
@@ -490,12 +514,119 @@ export function createApi({ store, content, llm, hostKey, now = () => Date.now()
       throw new HttpError(409, "busy");
     },
 
+    async "POST message"({ g, game, req }) {
+      if (!llm) throw new HttpError(503, "llm_not_configured");
+      const body = await readBody(req);
+      const intro = body.intro === true;
+      const text = intro && (body.text === "" || body.text === undefined) ? "Qui es-tu ?" : cleanText(body.text, MAX_MESSAGE);
+      if (!text) throw new HttpError(400, "invalid_text");
+      const player = await requirePlayer(g, body.pid);
+      const t = player.teamId;
+      const agent = game.agents.includes(body.agent) ? content.agent(body.agent) : null;
+      if (!agent) throw new HttpError(404, "unknown_agent");
+      const state = await readState(g);
+      const nowMs = now();
+      if (!isOpen(state, nowMs)) throw new HttpError(409, "phase_closed");
+      if (!agentAvailable(game, agent, state.phase)) throw new HttpError(403, "agent_unavailable");
+      const [mute, quota] = await Promise.all([getJSON(k.mute(g, t, agent.id)), store.list({ prefix: k.counts(g, t, state.phase) })]);
+      if ((mute?.until ?? 0) > nowMs) throw new HttpError(423, "agent_muted");
+      if (quota.blobs.length >= PHASE_QUOTA) throw new HttpError(429, "phase_quota");
+
+      // Rate limit: one message per player every 5 s, with a conditional
+      // write so parallel requests cannot both pass.
+      const rateKey = k.rate(g, player.pid);
+      const rate = await store.getWithMetadata(rateKey, { type: "json" });
+      const lastAt = rate?.data?.lastAt ?? 0;
+      if (nowMs - lastAt < RATE_MS) {
+        throw Object.assign(new HttpError(429, "slow_down"), { extra: { retryInMs: RATE_MS - (nowMs - lastAt) } });
+      }
+      const claimed = await store.setJSON(rateKey, { lastAt: nowMs }, rate ? { onlyIfMatch: rate.etag } : { onlyIfNew: true });
+      if (!claimed.modified) throw Object.assign(new HttpError(429, "slow_down"), { extra: { retryInMs: RATE_MS } });
+      const rollbackRate = () => store.setJSON(rateKey, { lastAt }, { onlyIfMatch: claimed.etag });
+
+      const asked = await writeMessage(g, t, { kind: "user", agent: agent.id, by: player.prenom, text }, nowMs);
+
+      // Flags: introduction, and an unlock code written to the agent that needs it.
+      const code = detectUnlockCode(game, text);
+      const codeForAgent = code && agent.knowledge.some((item) => item.when?.unlock === code) ? code : null;
+      const wantsIntro = intro || INTRO_RE.test(text);
+      let flags = EMPTY_FLAGS;
+      if (wantsIntro || codeForAgent) {
+        flags = await update(
+          k.flags(g, t),
+          (f) => {
+            const introduced = wantsIntro && !f.introduced.includes(agent.id) ? [...f.introduced, agent.id] : f.introduced;
+            const unlocks = codeForAgent && !f.unlocks.includes(codeForAgent) ? [...f.unlocks, codeForAgent] : f.unlocks;
+            return introduced === f.introduced && unlocks === f.unlocks ? null : { ...f, introduced, unlocks };
+          },
+          EMPTY_FLAGS,
+        );
+      } else {
+        flags = (await getJSON(k.flags(g, t))) ?? EMPTY_FLAGS;
+      }
+
+      const typingKey = k.typing(g, t, agent.id);
+      await store.setJSON(typingKey, { until: nowMs + TYPING_MS });
+      try {
+        const records = await readRecords(g, t);
+        const unlocks = activeUnlocks({ game, flags, records, state, nowMs });
+        const knowledge = knowledgeFor({ agent, unlocks, records });
+        // the last keys are enough: buildPrompt keeps 20 turns once hints are dropped
+        const { blobs } = await store.list({ prefix: k.agentMsgs(g, t, agent.id) });
+        const recent = blobs.map((b) => b.key).sort().slice(-(HISTORY_LIMIT + 10));
+        const history = (await Promise.all(recent.map(getJSON))).filter(Boolean);
+        const prompt = buildPrompt({ game, agent, knowledge, history });
+
+        let parsed = null;
+        let failure = null;
+        for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
+          try {
+            const out = await llm.complete({ ...prompt, maxTokens: MAX_TOKENS, userId: t });
+            await addCost(g, out.usage);
+            parsed = parseAgentOutput(out.text);
+            if (!parsed) failure = "invalid_json";
+          } catch (err) {
+            if (!(err instanceof LlmError)) throw err;
+            failure = err.code;
+            break; // the adapter already retried
+          }
+        }
+
+        const fallbackText = () => game.fallbacks[Math.floor(Math.random() * game.fallbacks.length)];
+        let reply;
+        if (!parsed) {
+          console.warn("[gameday-api] llm", failure);
+          await addEvent(g, { type: "llm_error", teamId: t, agent: agent.id, text: `${agent.name} : ${failure}` });
+          await rollbackRate();
+          reply = { kind: "fallback", agent: agent.id, text: fallbackText() };
+        } else {
+          const leak = leakedStep({ game, text: parsed.reply, agentId: agent.id, records });
+          if (leak) {
+            await addEvent(g, { type: "leak", teamId: t, agent: agent.id, stepId: leak, text: `Fuite bloquée chez ${agent.name}` });
+            reply = { kind: "fallback", agent: agent.id, text: fallbackText() };
+          } else {
+            reply = { kind: "agent", agent: agent.id, text: parsed.reply, table: renderTable(game, knowledge.datasets, parsed.table) };
+          }
+        }
+        // strictly after the question, so the pair keeps its order even within one millisecond
+        const stored = await writeMessage(g, t, reply, Math.max(now(), Date.parse(asked.at) + 1));
+        await store.setJSON(k.count(g, t, state.phase, keySuffix(now())), {});
+        return { message: publicMessage(stored) };
+      } finally {
+        await store.delete(typingKey);
+      }
+    },
+
     async "GET screen-state"({ g }) {
-      const [state, board, events] = await Promise.all([readState(g), getJSON(k.board(g)), readEvents(g, EVENTS_ON_SCREEN)]);
+      const [state, board, events] = await Promise.all([readState(g), getJSON(k.board(g)), readEvents(g, 40)]);
       return {
         state: publicState(state, now()),
         board: state.frozenBoard ?? board ?? [],
-        events: events.map(({ at, type, teamId, points, text }) => ({ at, type, teamId, points, text })),
+        // only score events: leaks and LLM errors are for the host
+        events: events
+          .filter((e) => e.type === "validated")
+          .slice(-EVENTS_ON_SCREEN)
+          .map(({ at, type, teamId, points, text }) => ({ at, type, teamId, points, text })),
       };
     },
 
@@ -584,7 +715,7 @@ export function createApi({ store, content, llm, hostKey, now = () => Date.now()
       if (!game) throw new HttpError(404, "unknown_game");
       return json(await handler({ g, game, req, url }));
     } catch (err) {
-      if (err instanceof HttpError) return json({ error: err.code }, err.status);
+      if (err instanceof HttpError) return json({ error: err.code, ...err.extra }, err.status);
       console.error("[gameday-api]", err);
       return json({ error: "internal" }, 500);
     }
