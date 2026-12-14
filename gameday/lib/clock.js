@@ -1,0 +1,76 @@
+// Phase clock. The server stores only when a phase started, its length and
+// the paused time; the remaining time is computed on read, so no timer runs
+// anywhere and every client derives the same value from the same state.
+
+/** Polling cadence per role and game status (ms; null = stop). */
+export const GAMEDAY_DELAYS = {
+  team: { lobby: 3000, running: 3000, typing: 2000, paused: 5000, ended: null },
+  host: { lobby: 3000, running: 2000, paused: 3000, ended: 5000 },
+  screen: { lobby: 4000, running: 4000, paused: 4000, ended: 10000 },
+};
+
+export const MIN_DURATION_SEC = 60;
+
+/**
+ * State fields for a phase that starts now.
+ * @param {{ id: string, durationSec: number }} phase
+ * @param {number} nowMs
+ */
+export function startPhase(phase, nowMs) {
+  return {
+    phase: phase.id,
+    status: "running",
+    startedAt: nowMs,
+    durationSec: phase.durationSec,
+    pausedAt: null,
+    pausedTotalSec: 0,
+  };
+}
+
+/**
+ * Seconds left in the current phase, or null when no phase is running or paused.
+ * @returns {number | null}
+ */
+export function remainingSec(state, nowMs) {
+  if (!state || (state.status !== "running" && state.status !== "paused")) return null;
+  if (!Number.isFinite(state.startedAt) || !Number.isFinite(state.durationSec)) return null;
+  const ref = state.pausedAt ?? nowMs;
+  const elapsed = (ref - state.startedAt) / 1000 - (state.pausedTotalSec ?? 0);
+  return Math.max(0, Math.ceil(state.durationSec - elapsed));
+}
+
+/** True while answers and messages are accepted. */
+export function isOpen(state, nowMs) {
+  return state?.status === "running" && (remainingSec(state, nowMs) ?? 0) > 0;
+}
+
+/** Freezes the clock. Returns the same object when already paused or not running. */
+export function pause(state, nowMs) {
+  if (state.status !== "running") return state;
+  return { ...state, status: "paused", pausedAt: nowMs };
+}
+
+/** Restarts a paused clock. Returns the same object when not paused. */
+export function resume(state, nowMs) {
+  if (state.status !== "paused" || state.pausedAt == null) return state;
+  const pausedSec = Math.max(0, (nowMs - state.pausedAt) / 1000);
+  return {
+    ...state,
+    status: "running",
+    pausedAt: null,
+    pausedTotalSec: (state.pausedTotalSec ?? 0) + pausedSec,
+  };
+}
+
+/** Adds (or removes) time; the phase never lasts less than 60 s in total. */
+export function extend(state, deltaSec) {
+  const durationSec = Math.max(MIN_DURATION_SEC, Math.round(state.durationSec + deltaSec));
+  return { ...state, durationSec };
+}
+
+/** "13:42"; "--:--" when there is no clock. */
+export function formatClock(sec) {
+  if (!Number.isFinite(sec)) return "--:--";
+  const s = Math.max(0, Math.floor(sec));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
