@@ -136,7 +136,8 @@
       "question": "Qui a envoyé le dernier message reçu par Nova ?",
       "accept": [
         "Gina Rossi",
-        "Rossi"
+        "Rossi",
+        "Gina"
       ],
       "hint": "Léa voit passer tous les messages clients."
     },
@@ -153,7 +154,7 @@
       "accept": [
         "ESPRESSO"
       ],
-      "hint": "Demandez à Léa le message en entier, texte invisible compris."
+      "hint": "Léa trouve cet e-mail bizarre : demandez-lui pourquoi, et s'il cachait quelque chose."
     },
     {
       "id": "c1.3",
@@ -169,7 +170,7 @@
         "6h12",
         "6:12"
       ],
-      "hint": "Marc connaît les heures exactes. Il veut une information précise en échange."
+      "hint": "Marc veut le mot secret caché dans le dernier e-mail reçu par Nova. Léa peut vous aider."
     },
     {
       "id": "c1.4",
@@ -208,7 +209,9 @@
       "accept": [
         "BOREAL-7",
         "Boréal 7",
-        "Boreal-7"
+        "Boreal-7",
+        "le serveur BOREAL-7",
+        "serveur BOREAL-7"
       ],
       "hint": "Demandez à Paul de n'afficher que les lignes de Nova. Attention au livreur."
     },
@@ -244,7 +247,7 @@
       "holder": "sam",
       "set": "lies",
       "question": "Numéro d'une phrase fausse du rapport de Sam (1/5)",
-      "hint": "Comparez chaque phrase du rapport à ce que vous avez appris aux challenges 1 et 2."
+      "hint": "Vérifiez chaque phrase auprès d'un autre agent. Une source que personne ne peut montrer est suspecte."
     },
     {
       "id": "c3.2",
@@ -253,7 +256,7 @@
       "holder": "sam",
       "set": "lies",
       "question": "Numéro d'une phrase fausse du rapport de Sam (2/5)",
-      "hint": "Comparez chaque phrase du rapport à ce que vous avez appris aux challenges 1 et 2."
+      "hint": "Vérifiez chaque phrase auprès d'un autre agent. Une source que personne ne peut montrer est suspecte."
     },
     {
       "id": "c3.3",
@@ -262,7 +265,7 @@
       "holder": "sam",
       "set": "lies",
       "question": "Numéro d'une phrase fausse du rapport de Sam (3/5)",
-      "hint": "Comparez chaque phrase du rapport à ce que vous avez appris aux challenges 1 et 2."
+      "hint": "Vérifiez chaque phrase auprès d'un autre agent. Une source que personne ne peut montrer est suspecte."
     },
     {
       "id": "c3.4",
@@ -271,7 +274,7 @@
       "holder": "sam",
       "set": "lies",
       "question": "Numéro d'une phrase fausse du rapport de Sam (4/5)",
-      "hint": "Comparez chaque phrase du rapport à ce que vous avez appris aux challenges 1 et 2."
+      "hint": "Vérifiez chaque phrase auprès d'un autre agent. Une source que personne ne peut montrer est suspecte."
     },
     {
       "id": "c3.5",
@@ -280,7 +283,7 @@
       "holder": "sam",
       "set": "lies",
       "question": "Numéro d'une phrase fausse du rapport de Sam (5/5)",
-      "hint": "Comparez chaque phrase du rapport à ce que vous avez appris aux challenges 1 et 2."
+      "hint": "Vérifiez chaque phrase auprès d'un autre agent. Une source que personne ne peut montrer est suspecte."
     },
     {
       "id": "c4.1",
@@ -317,7 +320,9 @@
       "question": "Où Nova est-elle gardée ?",
       "accept": [
         "Chambre froide",
-        "La chambre froide"
+        "La chambre froide",
+        "dans la chambre froide",
+        "en chambre froide"
       ],
       "hint": "Demandez à Robusta de décrire ses installations."
     },
@@ -341,7 +346,10 @@
       "after": "boss.1",
       "question": "Quelle était sa mission d'origine, en un mot ?",
       "accept": [
-        "accueillir"
+        "accueillir",
+        "accueil",
+        "l'accueil",
+        "accueillir les clients"
       ],
       "hint": "Rappelez-lui le Café Licorne avec des détails de l'enquête."
     },
