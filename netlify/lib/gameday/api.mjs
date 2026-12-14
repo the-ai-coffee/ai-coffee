@@ -11,7 +11,7 @@ import { leakedStep } from "./guard.mjs";
 import { activeUnlocks, agentAvailable, detectUnlockCode, knowledgeFor } from "./knowledge.mjs";
 import { LlmError, usageUsd } from "./llm.mjs";
 import { HISTORY_LIMIT, buildPrompt, parseAgentOutput } from "./prompts.mjs";
-import { checkAnswer, teamScore, visibleSteps } from "./steps.mjs";
+import { LOCK_MS, checkAnswer, teamScore, visibleSteps } from "./steps.mjs";
 import { renderTable } from "./tables.mjs";
 
 export const MAX_PLAYERS = 80;
@@ -106,6 +106,8 @@ export function createApi({
     teamMsgs: (g, t) => `games/${g}/msgs/${t}/`,
     agentMsgs: (g, t, a) => `games/${g}/msgs/${t}/${a}/`,
     msg: (g, t, a, suffix) => `games/${g}/msgs/${t}/${a}/${suffix}`,
+    // one blob per set value a team has scored: the conditional create is the lock
+    claim: (g, t, set, value) => `games/${g}/claims/${t}/${set}/${encodeURIComponent(value)}`,
     steps: (g) => `games/${g}/steps/`,
     teamSteps: (g, t) => `games/${g}/steps/${t}/`,
     step: (g, t, s) => `games/${g}/steps/${t}/${s}`,
@@ -516,8 +518,27 @@ export function createApi({
           points: out.result === "validated" ? step.points : 0,
         });
         if (out.result === "locked" || out.result === "already_validated") return respond();
+        // A set value counts once per team: claim it before writing the step,
+        // or two cards validated at once could both score the same value.
+        let claimKey = null;
+        if (out.result === "validated" && step.set) {
+          claimKey = k.claim(g, t, step.set, out.record.value);
+          const claim = await store.setJSON(claimKey, { stepId: step.id }, { onlyIfNew: true });
+          if (!claim.modified) {
+            const owner = await getJSON(claimKey);
+            if (!owner) continue; // freed meanwhile: decide again
+            if (owner.stepId !== step.id) {
+              out.result = "wrong";
+              out.record = { ...record, attempts: out.record.attempts, lockedUntil: now() + LOCK_MS };
+              claimKey = null;
+            }
+          }
+        }
         const res = await store.setJSON(k.step(g, t, step.id), out.record, cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
-        if (!res.modified) continue; // a teammate wrote first: re-read and decide again
+        if (!res.modified) {
+          if (claimKey) await store.delete(claimKey); // a teammate wrote this card first: free the value
+          continue; // re-read and decide again
+        }
         if (out.result === "validated") {
           const team = await getJSON(k.team(g, t));
           await addEvent(g, { type: "validated", teamId: t, stepId: step.id, points: step.points, text: `${team?.name ?? "Une équipe"} valide une étape (+${step.points})` });

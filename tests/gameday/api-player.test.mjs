@@ -132,6 +132,32 @@ test("concurrent validations award points once", async () => {
   assert.equal((await teamState(mike.pid)).team.score, 150);
 });
 
+test("the same lie sent at once on two cards counts once", async () => {
+  const { host, join, answer, teamState, withTeams } = setup();
+  await withTeams();
+  const mike = await join("Mike");
+  const lea = await join("Léa");
+  await host("start_phase", { phase: "c3" });
+  const rs = await Promise.all([answer(mike.pid, "c3.1", "5"), answer(lea.pid, "c3.2", "5")]);
+  assert.deepEqual(rs.map((r) => r.body.result).sort(), ["validated", "wrong"]);
+  assert.equal((await teamState(mike.pid)).team.score, 80);
+});
+
+test("a lie is free again when its card was won with another value", async () => {
+  const { host, join, answer, teamState, withTeams } = setup();
+  await withTeams();
+  const mike = await join("Mike");
+  const lea = await join("Léa");
+  await host("start_phase", { phase: "c3" });
+  // both on c3.1 at once: one validates, the other's claim must not stay behind
+  const rs = await Promise.all([answer(mike.pid, "c3.1", "2"), answer(lea.pid, "c3.1", "5")]);
+  assert.deepEqual(rs.map((r) => r.body.result).sort(), ["already_validated", "validated"]);
+  const won = rs[0].body.result === "validated" ? "2" : "5";
+  const other = won === "2" ? "5" : "2";
+  assert.equal((await answer(mike.pid, "c3.2", other)).body.result, "validated");
+  assert.equal((await teamState(mike.pid)).team.score, 160);
+});
+
 test("answers after the deadline are refused", async () => {
   const { host, join, answer, clock, withTeams } = setup();
   await withTeams();
