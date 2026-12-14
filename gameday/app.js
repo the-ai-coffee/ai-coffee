@@ -1,0 +1,459 @@
+// GameDay team screen: join, then agents | chat | steps. Polls team-state at
+// the GAMEDAY_DELAYS cadence; the chat is kept per agent and only grows.
+import { pacedLoop } from "../quiz/lib/pacing.js";
+import { cleanPseudo } from "../quiz/lib/pseudo.js";
+import { ApiError, api } from "./lib/api.js";
+import { messageNode } from "./lib/chat.js";
+import { GAMEDAY_DELAYS, formatClock } from "./lib/clock.js";
+import { errorText, h, replace, tokenColor } from "./lib/dom.js";
+
+const params = new URLSearchParams(location.search);
+const g = params.get("g") ?? "07";
+const STORAGE = `aic-gameday-${g}`;
+const INTRO_TEXT = "Qui es-tu ?";
+const app = document.getElementById("app");
+
+const store = {
+  get: () => {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE) ?? "null");
+    } catch {
+      return null;
+    }
+  },
+  set: (v) => {
+    try {
+      localStorage.setItem(STORAGE, JSON.stringify(v));
+    } catch {
+      /* private mode: the session lasts as long as the tab */
+    }
+  },
+  clear: () => {
+    try {
+      localStorage.removeItem(STORAGE);
+    } catch {
+      /* nothing stored */
+    }
+  },
+};
+
+let game = null; // public game: title, phases, agents, teams
+let me = store.get(); // { pid, prenom, teamId }
+let ts = null; // last team-state
+let cursor = "";
+let polledAt = 0;
+let selected = null; // agent id shown in the chat
+let tab = "chat";
+let sendBlockedUntil = 0;
+let sending = false;
+const conversations = new Map(); // agent → Map(id → message)
+const unread = new Map(); // agent → count
+const stepErrors = new Map(); // stepId → text
+let loop = null;
+let ui = null; // stable nodes of the game view
+
+const phaseOf = (id) => game.phases.find((p) => p.id === id);
+const agentInfo = (id) => game.agents.find((a) => a.id === id);
+const names = () => Object.fromEntries(game.agents.map((a) => [a.id, a.name]));
+const initial = (name) => (name ?? "?").replace(/^M\.\s*/, "").charAt(0).toUpperCase();
+
+// ---------- join ----------
+
+function renderJoin(error = "") {
+  const prenom = h("input", { id: "prenom", class: "gd-input", maxlength: 30, autocomplete: "given-name", required: true, value: me?.prenom ?? "" });
+  const team = h(
+    "select",
+    { id: "team", class: "gd-select" },
+    h("option", { value: "" }, "L'équipe prévue pour moi"),
+    game.teams.map((t) => h("option", { value: t.id }, t.name)),
+  );
+  const err = h("p", { class: "gd-error", role: "alert" }, error);
+  const submit = h("button", { class: "gd-btn gd-btn--primary", type: "submit" }, "Rejoindre");
+  const form = h(
+    "form",
+    {
+      class: "gd-join",
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const clean = cleanPseudo(prenom.value);
+        if (!clean) return void (err.textContent = errorText({ code: "invalid_prenom" }));
+        submit.disabled = true;
+        try {
+          me = await api.join(g, clean, team.value || undefined);
+          store.set(me);
+          startGame();
+        } catch (ex) {
+          err.textContent = errorText(ex);
+          if (ex.code === "unknown_team") team.focus();
+          submit.disabled = false;
+        }
+      },
+    },
+    h("p", { class: "gd-kicker" }, "AI Coffee · GameDay"),
+    h("h1", { class: "gd-title" }, game.title),
+    h("p", { class: "gd-muted" }, "Nova, l'agent qui orchestre le Café Licorne, a disparu. Votre équipe enquête en interrogeant les autres agents."),
+    h("div", { class: "gd-field" }, h("label", { for: "prenom" }, "Votre prénom"), prenom),
+    h(
+      "div",
+      { class: "gd-field" },
+      h("label", { for: "team" }, "Votre équipe"),
+      team,
+      h("span", { class: "gd-small" }, "Laissez « L'équipe prévue » si vous vous êtes inscrit : on vous place automatiquement."),
+    ),
+    h("p", { class: "gd-notice" }, "Vos messages sont envoyés à une IA (DeepSeek). N'y mettez aucune information personnelle."),
+    err,
+    submit,
+  );
+  replace(app, form);
+  prenom.focus();
+}
+
+// ---------- game view ----------
+
+function buildGameView() {
+  ui = {
+    team: h("div", { class: "gd-team" }),
+    rank: h("div", { class: "gd-stat" }),
+    score: h("div", { class: "gd-stat" }),
+    phase: h("div", { class: "gd-phase" }),
+    clock: h("div", { class: "gd-clock", "aria-label": "Temps restant" }),
+    note: h("p", { class: "gd-note", "aria-live": "polite" }),
+    agents: h("nav", { class: "gd-agents", "aria-label": "Agents" }),
+    chatTitle: h("h2", {}),
+    chatSub: h("p", { class: "gd-small" }),
+    msgs: h("div", { class: "gd-msgs", "aria-live": "polite", "aria-relevant": "additions" }),
+    typing: h("p", { class: "gd-typing" }),
+    quick: h("div", { class: "gd-quick" }),
+    input: h("textarea", { class: "gd-textarea", maxlength: 400, rows: 2, "aria-label": "Votre message", placeholder: "Écrivez à l'agent…" }),
+    send: h("button", { class: "gd-btn gd-btn--primary", type: "submit" }, "Envoyer"),
+    chatError: h("p", { class: "gd-error", role: "status" }),
+    steps: h("section", { class: "gd-steps", "aria-label": "Étapes" }),
+    layout: null,
+    tabs: h("nav", { class: "gd-tabs", role: "tablist" }),
+  };
+  ui.input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage(ui.input.value, false);
+    }
+  });
+  const compose = h(
+    "form",
+    {
+      class: "gd-compose",
+      onsubmit: (e) => {
+        e.preventDefault();
+        sendMessage(ui.input.value, false);
+      },
+    },
+    ui.input,
+    ui.send,
+  );
+  const chat = h(
+    "section",
+    { class: "gd-chat", "aria-label": "Conversation" },
+    h("div", { class: "gd-chat__head" }, ui.chatTitle, ui.chatSub),
+    ui.msgs,
+    ui.typing,
+    ui.quick,
+    compose,
+    h("div", { class: "gd-quick" }, ui.chatError),
+  );
+  ui.layout = h("div", { class: "gd-layout", "data-tab": tab }, ui.agents, chat, ui.steps);
+  const bar = h("header", { class: "gd-bar" }, ui.team, ui.rank, ui.score, ui.phase, ui.clock, ui.note);
+  replace(app, bar, ui.layout, ui.tabs);
+  renderTabs();
+}
+
+function renderTabs() {
+  const button = (id, label) =>
+    h(
+      "button",
+      {
+        role: "tab",
+        "aria-selected": String(tab === id),
+        onclick: () => {
+          tab = id;
+          ui.layout.dataset.tab = id;
+          renderTabs();
+        },
+      },
+      label,
+    );
+  const pending = (ts?.steps ?? []).filter((s) => s.status !== "validated").length;
+  replace(ui.tabs, button("chat", "Chat"), button("steps", pending ? `Étapes (${pending})` : "Étapes"));
+}
+
+function renderHeader() {
+  const { team, state } = ts;
+  replace(ui.team, h("span", { class: "gd-dot", style: `background:${tokenColor(team.color)}` }), team.name);
+  replace(ui.rank, h("b", {}, state.frozen ? "gelé" : team.rank ? `${team.rank}${team.rank === 1 ? "er" : "e"}` : "–"), h("span", {}, "rang"));
+  replace(ui.score, h("b", {}, String(team.score)), h("span", {}, "points"));
+  ui.phase.textContent = state.phase ? (phaseOf(state.phase)?.label ?? "") : "Accueil : la partie va commencer";
+  ui.note.textContent = state.hostNote ?? "";
+  renderClock();
+}
+
+function remainingNow() {
+  if (!ts || ts.state.remainingSec === null) return null;
+  if (ts.state.status !== "running") return ts.state.remainingSec;
+  return Math.max(0, ts.state.remainingSec - (Date.now() - polledAt) / 1000);
+}
+
+function renderClock() {
+  if (!ui || !ts) return;
+  const sec = remainingNow();
+  ui.clock.textContent = ts.state.status === "paused" ? `⏸ ${formatClock(sec)}` : formatClock(sec);
+  ui.clock.classList.toggle("gd-clock--low", sec !== null && sec <= 120);
+}
+
+function agentLabel(a, info) {
+  const now = Date.now();
+  if (!a.available) {
+    const from = phaseOf(info?.availableFrom);
+    return from ? `Arrive : ${from.label.split(" : ")[0]}` : "Pas encore là";
+  }
+  if (a.mutedUntil && a.mutedUntil > now) return `Muet encore ${Math.ceil((a.mutedUntil - now) / 1000)} s`;
+  if (a.typing) return "écrit…";
+  return a.introduced ? (a.role ?? info?.mood ?? "") : "? Demandez-lui qui il est";
+}
+
+function renderAgents() {
+  if (!selected || !ts.agents.find((a) => a.id === selected)?.available) {
+    selected = ts.agents.find((a) => a.available)?.id ?? selected ?? ts.agents[0]?.id ?? null;
+  }
+  replace(
+    ui.agents,
+    ts.agents.map((a) => {
+      const info = agentInfo(a.id);
+      const muted = a.mutedUntil && a.mutedUntil > Date.now();
+      const count = unread.get(a.id) ?? 0;
+      return h(
+        "button",
+        {
+          class: "gd-agent",
+          "aria-pressed": String(a.id === selected),
+          disabled: !a.available,
+          onclick: () => {
+            selected = a.id;
+            unread.set(a.id, 0);
+            tab = "chat";
+            ui.layout.dataset.tab = "chat";
+            renderAll();
+            ui.input.focus();
+          },
+        },
+        h("span", { class: "gd-avatar", style: `background:${tokenColor(info?.color)}`, "aria-hidden": "true" }, a.introduced ? initial(a.name) : "?"),
+        h("span", { class: "gd-agent__name" }, a.name, count && a.id !== selected ? h("span", { class: "gd-badge", "aria-label": `${count} nouveaux` }, String(count)) : null),
+        h("span", { class: "gd-agent__sub" }, muted ? `🔇 ${agentLabel(a, info)}` : agentLabel(a, info)),
+      );
+    }),
+  );
+}
+
+let shownAgent = null; // agent whose messages are in ui.msgs
+const shownIds = new Set();
+
+// Appends only new bubbles, so screen readers announce each message once.
+function renderMessages({ scroll = false } = {}) {
+  const a = ts.agents.find((x) => x.id === selected);
+  if (shownAgent !== selected) {
+    shownAgent = selected;
+    shownIds.clear();
+    replace(ui.msgs);
+    scroll = true;
+  }
+  const list = [...(conversations.get(selected)?.values() ?? [])].sort((x, y) => (x.id < y.id ? -1 : 1));
+  const empty = ui.msgs.querySelector(".gd-empty");
+  if (!list.length) {
+    if (!empty) ui.msgs.append(h("p", { class: "gd-small gd-empty" }, a?.available ? "Commencez par lui demander « Qui es-tu ? »." : "Cet agent n'est pas encore disponible."));
+    return;
+  }
+  empty?.remove();
+  const atBottom = ui.msgs.scrollHeight - ui.msgs.scrollTop - ui.msgs.clientHeight < 40;
+  // a message that sorts before one already shown (a teammate's question
+  // arriving after the reply we got directly): rebuild in order
+  const lastShown = [...shownIds].sort().at(-1);
+  if (lastShown && list.some((m) => !shownIds.has(m.id) && m.id < lastShown)) {
+    shownIds.clear();
+    replace(ui.msgs);
+  }
+  for (const m of list) {
+    if (shownIds.has(m.id)) continue;
+    shownIds.add(m.id);
+    ui.msgs.append(messageNode(m, document, names()));
+  }
+  if (scroll || atBottom) ui.msgs.scrollTop = ui.msgs.scrollHeight;
+}
+
+function renderCompose() {
+  const a = ts.agents.find((x) => x.id === selected);
+  ui.chatTitle.textContent = a ? a.name : "Agents";
+  ui.chatSub.textContent = a ? agentLabel(a, agentInfo(selected)) : "";
+  ui.typing.textContent = a?.typing ? `${a.name} écrit…` : "";
+  const muted = a?.mutedUntil && a.mutedUntil > Date.now();
+  const open = ts.state.status === "running" && a?.available && !muted;
+  const waitMs = sendBlockedUntil - Date.now();
+  ui.send.disabled = !open || sending || waitMs > 0;
+  ui.input.disabled = !open;
+  ui.send.textContent = sending ? "Envoi…" : waitMs > 0 ? `Envoyer (${Math.ceil(waitMs / 1000)} s)` : "Envoyer";
+  replace(ui.quick, open ? h("button", { class: "gd-btn gd-btn--small", type: "button", disabled: sending || waitMs > 0, onclick: () => sendMessage(INTRO_TEXT, true) }, INTRO_TEXT) : null);
+}
+
+function renderChat(opts) {
+  renderMessages(opts);
+  renderCompose();
+}
+
+function stepCard(s) {
+  const now = Date.now();
+  const locked = s.status !== "validated" && s.lockedUntil > now;
+  const cls = `gd-card${s.status === "validated" ? " gd-card--done" : locked ? " gd-card--locked" : ""}`;
+  const head = [h("span", { class: "gd-card__pts" }, `${s.points} pts`), h("p", { class: "gd-card__q" }, s.question)];
+  if (s.status === "validated") {
+    return h("article", { class: cls }, head, h("p", { class: "gd-card__ok" }, `✓ Validée : ${s.value ?? ""}`));
+  }
+  const input = h("input", { class: "gd-input", maxlength: 200, "aria-label": `Réponse : ${s.question}`, disabled: locked, autocomplete: "off" });
+  const button = h("button", { class: "gd-btn gd-btn--accent", type: "submit", disabled: locked || ts.state.status !== "running" }, locked ? `${Math.ceil((s.lockedUntil - now) / 1000)} s` : "Valider");
+  const form = h(
+    "form",
+    {
+      onsubmit: async (e) => {
+        e.preventDefault();
+        if (!input.value.trim()) return;
+        button.disabled = true;
+        try {
+          const r = await api.answer(g, me.pid, s.id, input.value);
+          stepErrors.set(s.id, r.result === "wrong" ? "Mauvaise réponse. Réessayez dans 15 s." : r.result === "locked" ? "Étape bloquée par une erreur récente." : "");
+        } catch (ex) {
+          stepErrors.set(s.id, errorText(ex));
+        }
+        input.blur();
+        button.blur();
+        loop?.wake();
+      },
+    },
+    input,
+    button,
+  );
+  const msg = stepErrors.get(s.id) || (locked ? `Bloquée : réessayer dans ${Math.ceil((s.lockedUntil - now) / 1000)} s` : "");
+  return h("article", { class: cls }, head, form, h("p", { class: "gd-error", role: "status" }, msg));
+}
+
+function renderSteps() {
+  // keep focus and typed text: never rebuild under a player typing an answer
+  if (ui.steps.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+  const { steps, state } = ts;
+  const title = h("h2", {}, "Étapes");
+  if (state.status === "lobby" || !steps.length) {
+    replace(ui.steps, title, h("p", { class: "gd-small" }, state.status === "ended" ? "Partie terminée : regardez l'écran partagé pour le podium." : "Les étapes apparaissent au lancement de chaque challenge."));
+    return;
+  }
+  replace(ui.steps, title, steps.map(stepCard));
+}
+
+function renderAll(opts) {
+  renderHeader();
+  renderAgents();
+  renderChat(opts);
+  renderSteps();
+  renderTabs();
+}
+
+// ---------- polling and actions ----------
+
+function absorb(messages) {
+  let added = false;
+  for (const m of messages) {
+    const conv = conversations.get(m.agent) ?? new Map();
+    if (!conv.has(m.id)) {
+      added = true;
+      if (m.agent !== selected) unread.set(m.agent, (unread.get(m.agent) ?? 0) + 1);
+    }
+    conv.set(m.id, m);
+    conversations.set(m.agent, conv);
+  }
+  return added;
+}
+
+async function tick() {
+  try {
+    const next = await api.teamState(g, me.pid, cursor);
+    polledAt = Date.now();
+    const added = absorb(next.messages);
+    cursor = next.cursor || cursor;
+    ts = next;
+    renderAll({ scroll: added });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404 && err.code === "unknown_player") {
+      store.clear();
+      me = null;
+      loop?.stop();
+      loop = null;
+      renderJoin("Votre session a expiré : rejoignez à nouveau la partie.");
+      return;
+    }
+    if (ui) ui.chatError.textContent = errorText(err);
+    throw err;
+  }
+}
+
+async function sendMessage(text, intro) {
+  const value = text.trim();
+  if (!selected || sending || (!value && !intro)) return;
+  sending = true;
+  ui.chatError.textContent = "";
+  renderChat();
+  try {
+    const { message } = await api.message(g, me.pid, selected, value, intro);
+    absorb([message]);
+    if (!intro) ui.input.value = "";
+    sendBlockedUntil = Date.now() + 5000;
+  } catch (err) {
+    ui.chatError.textContent = errorText(err);
+    if (err.code === "slow_down") sendBlockedUntil = Date.now() + (err.retryInMs ?? 5000);
+  } finally {
+    sending = false;
+    renderChat({ scroll: true });
+    loop?.wake();
+  }
+}
+
+function startGame() {
+  buildGameView();
+  loop = pacedLoop({
+    role: "team",
+    table: GAMEDAY_DELAYS,
+    tick,
+    status: () => (ts?.agents.some((a) => a.typing) ? "typing" : (ts?.state.status ?? "lobby")),
+    signature: () => `${cursor}|${ts?.state.phase}|${ts?.state.status}|${ts?.team.score}`,
+    onPause: () => (ui.chatError.textContent = "En pause faute d'activité : touchez l'écran pour reprendre."),
+    onResume: () => (ui.chatError.textContent = ""),
+  });
+}
+
+// one-second refresh for the clock and the lock countdowns
+setInterval(() => {
+  if (!ts || !ui) return;
+  renderClock();
+  const now = Date.now();
+  if (ts.steps.some((s) => s.lockedUntil > now - 1000) || sendBlockedUntil > now - 1000 || ts.agents.some((a) => a.mutedUntil)) {
+    renderCompose();
+    renderSteps();
+    renderAgents();
+  }
+}, 1000);
+
+async function boot() {
+  try {
+    game = await api.game(g);
+  } catch (err) {
+    replace(app, h("p", { class: "gd-lead" }, errorText(err)));
+    return;
+  }
+  document.title = `${game.title} · GameDay AI Coffee`;
+  if (me?.pid) startGame();
+  else renderJoin();
+}
+
+boot();
