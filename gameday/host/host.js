@@ -52,19 +52,62 @@ const phaseOf = (id) => game.phases.find((p) => p.id === id);
 const agentName = (id) => game.agents.find((a) => a.id === id)?.name ?? id;
 const teamName = (id) => data?.teams.find((t) => t.id === id)?.name ?? id;
 
+// What the host sees once an action went through: every click gets a visible answer.
+const DONE = {
+  start_phase: "Phase lancée",
+  pause: "Partie en pause",
+  resume: "Partie relancée",
+  extend: "Chrono modifié",
+  freeze: "Classement gelé",
+  unfreeze: "Classement dégelé",
+  unlock: "Code donné à l'équipe",
+  hint: "Coup de pouce publié",
+  mute: "Agent rendu muet",
+  note: "Mot des animateurs publié",
+  team_upsert: "Équipe enregistrée",
+  team_delete: "Équipe supprimée",
+  teams_setup: "Équipes créées et joueurs répartis",
+  lock_teams: "Verrouillage mis à jour",
+  move_player: "Joueur déplacé",
+  reset: "Partie réinitialisée",
+};
+
+let toastBox = null;
+/** A short confirmation in the corner; « ok » or « error ». */
+function toast(text, kind = "ok") {
+  if (!toastBox) {
+    toastBox = h("div", { class: "gd-toasts", role: "status", "aria-live": "polite" });
+    document.body.append(toastBox);
+  }
+  const item = h("p", { class: `gd-toast gd-toast--${kind}` }, `${kind === "ok" ? "✓" : "✗"} ${text}`);
+  toastBox.append(item);
+  setTimeout(() => item.classList.add("gd-toast--out"), 2600);
+  setTimeout(() => item.remove(), 3000);
+}
+
+/** Runs a host action. Resolves true when the server accepted it. */
 async function act(action, extra = {}) {
-  if (busy) return;
+  if (busy) {
+    toast("Une action est déjà en cours, réessayez.", "error");
+    return false;
+  }
   busy = true;
   ui.status.textContent = "…";
+  let ok = false;
   try {
     await api.host(g, key, action, extra);
     ui.status.textContent = "";
+    ok = true;
+    toast(action === "note" && !extra.text ? "Mot des animateurs effacé" : (DONE[action] ?? "Fait"));
   } catch (err) {
-    ui.status.textContent = err.code === "unauthorized" ? "Clé animateur invalide." : `Action refusée : ${err.code}`;
+    const text = err.code === "unauthorized" ? "Clé animateur invalide." : `Action refusée : ${errorText(err)}`;
+    ui.status.textContent = text;
+    toast(text, "error");
   } finally {
     busy = false;
     await refresh();
   }
+  return ok;
 }
 
 // ---------- header ----------
@@ -267,6 +310,8 @@ let teamsSig = "";
 function renderTeams() {
   // never rebuild under the host typing or picking; a focused button is fine
   if (ui.teams.contains(document.activeElement) && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  // nor under unsaved edits: they would be lost
+  if (ui.teams.querySelector(".gd-panel--dirty")) return;
   const sig = JSON.stringify([data.teams, data.unassigned, data.state.teamsLocked]);
   if (sig === teamsSig) return;
   teamsSig = sig;
@@ -275,13 +320,36 @@ function renderTeams() {
     const color = h("select", { class: "gd-select", "aria-label": "Couleur" }, COLORS.map((c) => h("option", { value: c, selected: c === (t?.color ?? "accent") }, c)));
     const roster = h("textarea", { class: "gd-textarea", rows: 3, "aria-label": "Prénoms prévus, un par ligne", placeholder: "Prénoms prévus, un par ligne" });
     roster.value = (t?.roster ?? []).join("\n");
-    const save = () =>
-      act("team_upsert", { ...(t ? { id: t.id } : {}), name: name.value, color: color.value, roster: roster.value.split("\n") }).then(() => {
+    const saveBtn = h("button", { class: "gd-btn gd-btn--primary gd-btn--small", type: "button" }, t ? "Enregistrer" : "Créer l'équipe");
+    const panel = h("div", { class: "gd-panel", style: "margin-bottom:0.75rem" });
+    // Unsaved edits pause the panel's refresh (see renderTeams); « Annuler » drops them.
+    const dirty = h(
+      "span",
+      { class: "gd-small gd-dirty", hidden: true },
+      "Modifications non enregistrées ",
+      h("button", { class: "gd-btn gd-btn--small", type: "button", onclick: () => (panel.classList.remove("gd-panel--dirty"), (teamsSig = ""), renderTeams()) }, "Annuler"),
+    );
+    const markDirty = () => {
+      panel.classList.add("gd-panel--dirty");
+      dirty.hidden = false;
+    };
+    for (const field of [name, color, roster]) field.addEventListener("input", markDirty);
+    color.addEventListener("change", markDirty);
+    const save = async () => {
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Enregistrement…";
+      const ok = await act("team_upsert", { ...(t ? { id: t.id } : {}), name: name.value, color: color.value, roster: roster.value.split("\n") });
+      if (ok) {
+        panel.classList.remove("gd-panel--dirty");
         teamsSig = "";
-      });
-    return h(
-      "div",
-      { class: "gd-panel", style: "margin-bottom:0.75rem" },
+        renderTeams();
+      } else {
+        saveBtn.disabled = false;
+        saveBtn.textContent = t ? "Enregistrer" : "Créer l'équipe";
+      }
+    };
+    saveBtn.addEventListener("click", save);
+    panel.append(
       h("div", { class: "gd-row-actions" }, name, color),
       roster,
       t
@@ -296,10 +364,12 @@ function renderTeams() {
       h(
         "div",
         { class: "gd-row-actions", style: "margin-top:0.5rem" },
-        h("button", { class: "gd-btn gd-btn--primary gd-btn--small", onclick: save }, t ? "Enregistrer" : "Créer l'équipe"),
+        saveBtn,
         t ? h("button", { class: "gd-btn gd-btn--small", onclick: () => confirm(`Supprimer ${t.name} ?`) && act("team_delete", { id: t.id }) }, "Supprimer") : null,
+        dirty,
       ),
     );
+    return panel;
   };
   replace(
     ui.teams,

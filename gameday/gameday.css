@@ -195,3 +195,14 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 @media (prefers-reduced-motion: reduce) {
   .gd-card--wrong, .gd-card--right, .gd-card--wrong .gd-error, .gd-card--right .gd-card__ok, .gd-card--right .gd-error { animation: none; }
 }
+
+/* ---------- host feedback: toasts and unsaved team edits ---------- */
+.gd-toasts { position: fixed; right: 1rem; bottom: 1rem; z-index: 50; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-end; pointer-events: none; }
+.gd-toast { margin: 0; padding: 0.6rem 0.9rem; border-radius: 10px; font-weight: 500; box-shadow: 0 6px 18px color-mix(in oklch, var(--ink) 18%, transparent); animation: gd-toast-in 0.25s ease-out; transition: opacity 0.4s, transform 0.4s; }
+.gd-toast--ok { background: var(--espresso); color: var(--paper-on-ink); }
+.gd-toast--error { background: var(--accent); color: var(--paper-3); }
+.gd-toast--out { opacity: 0; transform: translateY(6px); }
+@keyframes gd-toast-in { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: none; } }
+.gd-panel--dirty { border-color: var(--accent) !important; border-style: dashed !important; }
+.gd-dirty { color: var(--accent); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .gd-toast { animation: none; transition: none; } }
