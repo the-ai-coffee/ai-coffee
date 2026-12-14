@@ -64,6 +64,15 @@ const rndHex = (n) => {
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, n);
 };
 /** Sortable key suffix: zero-padded ms timestamp + 6 random hex characters. */
+/**
+ * The id sent to the LLM provider for abuse tracking: stable per team, but
+ * never the team slug, which is built from a name that may hold a first name.
+ */
+export async function opaqueId(g, t) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`gameday:${g}:${t}`));
+  return [...new Uint8Array(digest).slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export const keySuffix = (ms) => `${String(ms).padStart(15, "0")}-${rndHex(6)}`;
 const suffixMs = (suffix) => Number(suffix.slice(0, 15));
 
@@ -623,7 +632,7 @@ export function createApi({
           const budgetMs = llmEndAt - llmClock();
           if (attempt > 0 && budgetMs < LLM_MIN_CALL_MS) break; // keep failure = "invalid_json"
           try {
-            const out = await llm.complete({ ...prompt, maxTokens: MAX_TOKENS, userId: t, budgetMs });
+            const out = await llm.complete({ ...prompt, maxTokens: MAX_TOKENS, userId: await opaqueId(g, t), budgetMs });
             await addCost(g, out.usage);
             parsed = parseAgentOutput(out.text);
             if (!parsed) failure = "invalid_json";
@@ -642,7 +651,7 @@ export function createApi({
           await rollbackRate();
           reply = { kind: "fallback", agent: agent.id, text: fallbackText() };
         } else {
-          const leak = leakedStep({ game, text: parsed.reply, agentId: agent.id, records });
+          const leak = leakedStep({ game, text: parsed.reply, agentId: agent.id, records, phase: state.phase });
           if (leak) {
             await addEvent(g, { type: "leak", teamId: t, agent: agent.id, stepId: leak, text: `Fuite bloquée chez ${agent.name}` });
             reply = { kind: "fallback", agent: agent.id, text: fallbackText() };

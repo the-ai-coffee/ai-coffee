@@ -29,7 +29,7 @@ test("an agent answers and teammates see it on their next poll", async () => {
   assert.equal(r.body.message.agent, "paul");
   assert.equal(r.body.message.text, "Soupir.");
   assert.equal(r.body.message.usage, undefined, "usage stays server-side");
-  assert.equal(seen[0].userId, "a", "an opaque team id, never a first name");
+  assert.match(seen[0].userId, /^[0-9a-f]{16}$/, "an opaque team id, never a first name");
   assert.equal(seen[0].maxTokens, 800);
   assert.deepEqual(seen[0].messages.at(-1), { role: "user", content: "Mike : Bonsoir Paul" });
   const s = await teamState(lea.pid);
@@ -212,4 +212,16 @@ test("the client waits longer than the server's LLM budget", async () => {
   const { LLM_BUDGET_MS } = await import("../../netlify/lib/gameday/api.mjs");
   assert.ok(LLM_BUDGET_MS <= 30_000, "well under Netlify's 40 s header limit");
   assert.ok(MESSAGE_TIMEOUT_MS >= LLM_BUDGET_MS + 5_000);
+});
+
+test("the LLM user id is opaque even when the team name holds a first name", async () => {
+  const seen = [];
+  const env = setup({ llm: createFakeLlm(async (input) => (seen.push(input), '{"reply":"Oui.","table":null}')) });
+  assert.equal((await env.host("team_upsert", { name: "Équipe de Marie", color: "ink-1", roster: ["Mike"] })).status, 200);
+  const mike = await env.join("Mike");
+  await env.host("start_phase", { phase: "c1" });
+  await env.call("POST", "message", { pid: mike.pid, agent: "paul", text: "Bonsoir" });
+  const id = seen[0].userId;
+  assert.match(id, /^[0-9a-f]{16}$/);
+  assert.ok(!/marie/i.test(id));
 });

@@ -28,3 +28,10 @@ test("agents sharing the answer and unguarded steps are not checked", () => {
   const unguarded = game.steps.map((s) => (s.id === "boss.3" ? { ...s, guard: false } : s));
   assert.equal(leakedStep({ game: { ...game, steps: unguarded }, text: "LICORNE-RETOUR", agentId: "paul", records: {} }), null);
 });
+
+test("answers of past phases are no longer guarded", () => {
+  const say = (phase) => leakedStep({ game, text: "Le code était OKF-2207", agentId: "nova", records: {}, phase });
+  assert.equal(say("c1"), "c1.5", "still open: guarded");
+  assert.equal(say("lobby"), "c1.5", "future phase: guarded");
+  assert.equal(say("c2"), null, "c1 is over: the step can no longer be scored");
+});
