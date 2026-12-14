@@ -91,3 +91,30 @@ test("the fake LLM runs the script and reports zero usage", async () => {
   const llm = createFakeLlm(async (i) => `{"reply":"${i.userId}"}`);
   assert.deepEqual(await llm.complete(input), { text: '{"reply":"team-a"}', usage: { hit: 0, miss: 0, out: 0 } });
 });
+
+test("a budget caps the whole call, retry included", async () => {
+  const { calls, fetch } = recorder([() => new Promise(() => {}), () => new Promise(() => {})]);
+  const started = Date.now();
+  await assert.rejects(
+    createDeepSeek({ apiKey: "k", fetch, timeoutMs: 250, minAttemptMs: 20 }).complete({ ...input, budgetMs: 300 }),
+    (e) => e instanceof LlmError && e.code === "timeout",
+  );
+  const took = Date.now() - started;
+  assert.equal(calls.length, 2);
+  assert.ok(took < 420, `took ${took} ms`);
+});
+
+test("no retry when the budget left is too short", async () => {
+  const { calls, fetch } = recorder([() => new Promise(() => {}), ok("{}")]);
+  await assert.rejects(
+    createDeepSeek({ apiKey: "k", fetch, timeoutMs: 200, minAttemptMs: 150 }).complete({ ...input, budgetMs: 250 }),
+    (e) => e.code === "timeout",
+  );
+  assert.equal(calls.length, 1);
+});
+
+test("an exhausted budget fails without calling", async () => {
+  const { calls, fetch } = recorder([ok("{}")]);
+  await assert.rejects(createDeepSeek({ apiKey: "k", fetch }).complete({ ...input, budgetMs: 0 }), (e) => e.code === "timeout");
+  assert.equal(calls.length, 0);
+});

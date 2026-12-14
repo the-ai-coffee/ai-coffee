@@ -36,7 +36,7 @@ Le moteur est **réutilisable** : tout le scénario vit dans `gameday-data/`, co
 
 ### Pourquoi A tient la charge
 
-- **Contraintes Edge** ([limites Netlify](https://docs.netlify.com/build/edge-functions/limits/)) : 50 ms de CPU par requête, I/O exclues ; en-têtes de réponse sous **40 s**. Un appel LLM est de l'I/O ; on borne sa durée à 25 s.
+- **Contraintes Edge** ([limites Netlify](https://docs.netlify.com/build/edge-functions/limits/)) : 50 ms de CPU par requête, I/O exclues ; en-têtes de réponse sous **40 s**. Un appel LLM est de l'I/O ; on borne l'ensemble des appels LLM d'un message à 28 s (15 s par essai).
 - **Quota d'invocations** (1 M/mois en Edge sur l'offre legacy) : 15 joueurs qui pollent toutes les 3 s pendant 2 h 30 font ~45 k appels, plus ~10 k pour les dashboards et ~600 messages. Environ **55 k par partie**.
 - **Concurrence** : on garde la règle du quiz, **une clé par écrivain** (un blob par message, par joueur, par étape d'équipe). Les seules écritures disputées, comme la validation d'une étape ou le délai entre deux messages, passent par une écriture conditionnelle ([doc Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/) : `setJSON(key, value, { onlyIfNew | onlyIfMatch })` → `{ modified, etag }`).
 
@@ -132,7 +132,7 @@ Défense en profondeur : avant d'enregistrer une réponse d'agent, le serveur ch
 - Interface neutre `complete({ system, messages, maxTokens }) → { text, usage }`, avec **deux adaptateurs** : `deepseek` (production) et `fake` (réponses scriptées pour les tests, le développement local et la simulation, sans coût). L'interface laisse la porte ouverte à un autre fournisseur plus tard (moteur réutilisable).
 - Appel en **`fetch` natif** (pas de SDK) : pas de dépendance npm dans l'Edge, testable avec un `fetch` injecté.
 - Paramètres : `model: "deepseek-v4-pro"`, `reasoning_effort: "low"` (Q14 : réflexion courte ou désactivée selon la latence mesurée), `response_format: { type: "json_object" }`, `max_tokens` borné, `user_id` = identifiant opaque d'équipe (champ prévu par DeepSeek pour la revue de sécurité, jamais un prénom).
-- Délai maximal 25 s et 1 nouvel essai. En cas d'échec ou de JSON invalide après un essai, une réplique de repli dans le personnage, et le message ne compte pas dans la limite de débit.
+- Budget total de 28 s par message, 15 s par essai, 1 nouvel essai seulement s'il reste assez de temps. En cas d'échec ou de JSON invalide après un essai, une réplique de repli dans le personnage, et le message ne compte pas dans la limite de débit.
 - `DEEPSEEK_API_KEY` : variable Netlify au scope *Functions*, lue par `Netlify.env.get`, jamais exposée.
 
 **Assemblage du prompt** (`prompts.mjs`, pur, testé). L'ordre est pensé pour le **cache de contexte automatique** de DeepSeek, qui fonctionne par préfixe commun (aucun marqueur à poser) :

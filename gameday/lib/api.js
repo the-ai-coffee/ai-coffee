@@ -12,8 +12,8 @@ export class ApiError extends Error {
   }
 }
 
-// An agent reply waits for the LLM (25 s server timeout + margin).
-export const MESSAGE_TIMEOUT_MS = 30000;
+// An agent reply waits for the LLM: the server's 28 s budget plus blob I/O.
+export const MESSAGE_TIMEOUT_MS = 36000;
 export const DEFAULT_TIMEOUT_MS = 10000;
 
 async function request(path, { method = "GET", body, key, timeout = DEFAULT_TIMEOUT_MS } = {}) {

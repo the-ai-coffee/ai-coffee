@@ -26,6 +26,11 @@ export const RATE_MS = 5000;
 export const PHASE_QUOTA = 150;
 export const TYPING_MS = 30_000;
 export const MAX_TOKENS = 800;
+// Whole time budget for the LLM in one message request. Netlify drops a
+// request without response headers after 40 s; the rest is blob I/O margin.
+export const LLM_BUDGET_MS = 28_000;
+// Below this, a re-call after invalid JSON cannot finish: answer with a fallback.
+export const LLM_MIN_CALL_MS = 10_000;
 const INTRO_RE = /qui\s*es[-\s]*tu/i;
 // Messages written this recently are sent again on every poll, so one that
 // lands just after a later one is never skipped by the cursor. Clients
@@ -79,7 +84,16 @@ export const publicMessage = (m) => ({
   at: m.at,
 });
 
-export function createApi({ store, content, llm, hostKey, now = () => Date.now(), newId = () => crypto.randomUUID() }) {
+export function createApi({
+  store,
+  content,
+  llm,
+  hostKey,
+  now = () => Date.now(),
+  newId = () => crypto.randomUUID(),
+  llmClock = () => Date.now(), // real time, even when `now` is a game clock
+  llmBudgetMs = LLM_BUDGET_MS,
+}) {
   const k = {
     game: (g) => `games/${g}/`,
     state: (g) => `games/${g}/state`,
@@ -518,6 +532,7 @@ export function createApi({ store, content, llm, hostKey, now = () => Date.now()
       if (!llm) throw new HttpError(503, "llm_not_configured");
       const body = await readBody(req);
       const intro = body.intro === true;
+      const llmEndAt = llmClock() + llmBudgetMs;
       const text = intro && (body.text === "" || body.text === undefined) ? "Qui es-tu ?" : cleanText(body.text, MAX_MESSAGE);
       if (!text) throw new HttpError(400, "invalid_text");
       const player = await requirePlayer(g, body.pid);
@@ -580,8 +595,10 @@ export function createApi({ store, content, llm, hostKey, now = () => Date.now()
         let parsed = null;
         let failure = null;
         for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
+          const budgetMs = llmEndAt - llmClock();
+          if (attempt > 0 && budgetMs < LLM_MIN_CALL_MS) break; // keep failure = "invalid_json"
           try {
-            const out = await llm.complete({ ...prompt, maxTokens: MAX_TOKENS, userId: t });
+            const out = await llm.complete({ ...prompt, maxTokens: MAX_TOKENS, userId: t, budgetMs });
             await addCost(g, out.usage);
             parsed = parseAgentOutput(out.text);
             if (!parsed) failure = "invalid_json";

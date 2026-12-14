@@ -189,3 +189,27 @@ test("without an LLM the route answers 503", async () => {
   await env.host("start_phase", { phase: "c1" });
   assert.deepEqual(await env.call("POST", "message", { pid, agent: "paul", text: "?" }), { status: 503, body: { error: "llm_not_configured" } });
 });
+
+test("the LLM gets a shrinking time budget and no re-call once it is spent", async () => {
+  let real = 1_000_000;
+  const seen = [];
+  const llm = createFakeLlm(async (input) => {
+    seen.push(input.budgetMs);
+    real += 20_000; // a slow, invalid answer
+    return "pas du JSON";
+  });
+  const env = setup({ llm, llmClock: () => real, llmBudgetMs: 28_000 });
+  await env.withTeams();
+  const mike = await env.join("Mike");
+  await env.host("start_phase", { phase: "c1" });
+  const r = await env.call("POST", "message", { pid: mike.pid, agent: "paul", text: "Bonsoir" });
+  assert.equal(r.body.message.kind, "fallback");
+  assert.deepEqual(seen, [28_000], "8 s left is below the minimum for a second call");
+});
+
+test("the client waits longer than the server's LLM budget", async () => {
+  const { MESSAGE_TIMEOUT_MS } = await import("../../gameday/lib/api.js");
+  const { LLM_BUDGET_MS } = await import("../../netlify/lib/gameday/api.mjs");
+  assert.ok(LLM_BUDGET_MS <= 30_000, "well under Netlify's 40 s header limit");
+  assert.ok(MESSAGE_TIMEOUT_MS >= LLM_BUDGET_MS + 5_000);
+});

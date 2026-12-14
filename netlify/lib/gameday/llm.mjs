@@ -29,9 +29,10 @@ export function createDeepSeek({
   fetch: fetchImpl = globalThis.fetch,
   model = "deepseek-v4-pro",
   reasoning = "low",
-  timeoutMs = 25000,
+  timeoutMs = 15000,
+  minAttemptMs = 3000,
 }) {
-  async function attempt(body) {
+  async function attempt(body, timeoutMs) {
     const ctrl = new AbortController();
     let timer;
     // Rejects when the deadline passes even if the fetch ignores the signal.
@@ -77,8 +78,14 @@ export function createDeepSeek({
   }
 
   return {
-    async complete({ system, messages, maxTokens, userId }) {
+    /**
+     * `budgetMs` caps the whole call, retry included: the route must answer
+     * before Netlify's 40 s header limit, whatever DeepSeek does.
+     */
+    async complete({ system, messages, maxTokens, userId, budgetMs = Infinity }) {
       if (!apiKey) throw new LlmError("not_configured");
+      const endAt = Date.now() + budgetMs;
+      const slice = () => Math.min(timeoutMs, endAt - Date.now());
       const body = {
         model,
         messages: [{ role: "system", content: system }, ...messages],
@@ -89,11 +96,13 @@ export function createDeepSeek({
       };
       if (reasoning === "none") body.thinking = { type: "disabled" };
       else body.reasoning_effort = reasoning;
+      if (slice() <= 0) throw new LlmError("timeout");
       try {
-        return await attempt(body);
+        return await attempt(body, slice());
       } catch (err) {
         if (!(err instanceof LlmError) || !retryable(err.code)) throw err;
-        return attempt(body); // one retry
+        if (endAt - Date.now() < minAttemptMs) throw err; // not enough time left for a useful retry
+        return attempt(body, slice()); // one retry
       }
     },
   };
