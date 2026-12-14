@@ -69,6 +69,8 @@ Le roster des inscrits **n'est jamais commité** : il se saisit dans le dashboar
 
 **Enchaînement automatique** (activé par défaut, bouton dans l'en-tête du dashboard) : à la fin de son chrono, chaque phase passe toute seule à la suivante, pour toutes les équipes en même temps. La prise en main, sans chrono, se termine dès que chaque équipe qui a des joueurs a validé. « Lancer maintenant » avance plus tôt ; Pause arrête aussi l'enchaînement. Il suffit donc de lancer l'Accueil à 20:00.
 
+**Rattrapage** : les étapes non terminées des challenges précédents restent ouvertes jusqu'au boss (`catchUpUntil`), pour tous leurs points, dans une section « À rattraper » sous le challenge en cours. Au boss, seules les étapes du boss restent.
+
 | Heure | Phase (automatique, ou « Lancer maintenant ») | Meet | À faire |
 |---|---|---|---|
 | 20:00 | Accueil | salle principale | partager l'écran public, faire rejoindre `/gameday/?g=07`, ajuster les équipes |

@@ -11,7 +11,7 @@ import { leakedStep } from "./guard.mjs";
 import { activeUnlocks, agentAvailable, detectUnlockCode, knowledgeFor } from "./knowledge.mjs";
 import { LlmError, usageUsd } from "./llm.mjs";
 import { HISTORY_LIMIT, buildPrompt, parseAgentOutput } from "./prompts.mjs";
-import { LOCK_MS, checkAnswer, hintCost, teamScore, visibleSteps } from "./steps.mjs";
+import { LOCK_MS, checkAnswer, hintCost, openSteps, teamScore } from "./steps.mjs";
 import { renderTable } from "./tables.mjs";
 
 export const MAX_PLAYERS = 80;
@@ -568,10 +568,12 @@ export function createApi({
         return entry;
       });
 
-      const steps = (state.phase === null ? [] : visibleSteps(game, state.phase, records)).map((s) => {
+      const steps = (state.phase === null ? [] : openSteps(game, state.phase, records)).map((s) => {
         const r = records[s.id] ?? FRESH_RECORD;
         return {
           id: s.id,
+          phase: s.phase,
+          late: s.late, // an earlier phase's step, still open for catch-up
           question: s.question,
           points: s.points,
           status: r.status,
@@ -614,7 +616,7 @@ export function createApi({
 
       for (let attempt = 0; attempt < 3; attempt++) {
         const [cur, records] = await Promise.all([store.getWithMetadata(k.step(g, t, step.id), { type: "json" }), readRecords(g, t)]);
-        if (!visibleSteps(game, state.phase, records).some((s) => s.id === step.id)) throw new HttpError(403, "step_not_visible");
+        if (!openSteps(game, state.phase, records).some((s) => s.id === step.id)) throw new HttpError(403, "step_not_visible");
         const record = cur?.data ?? { ...FRESH_RECORD };
         const out = checkAnswer({ game, step, value: body.value, record, records, nowMs: now(), by: player.prenom });
         const respond = () => ({
@@ -668,7 +670,7 @@ export function createApi({
       if (!phase?.scored || !isOpen(state, now())) throw new HttpError(409, "phase_closed");
       for (let attempt = 0; attempt < 3; attempt++) {
         const [cur, records] = await Promise.all([store.getWithMetadata(k.step(g, t, step.id), { type: "json" }), readRecords(g, t)]);
-        if (!visibleSteps(game, state.phase, records).some((s) => s.id === step.id)) throw new HttpError(403, "step_not_visible");
+        if (!openSteps(game, state.phase, records).some((s) => s.id === step.id)) throw new HttpError(403, "step_not_visible");
         const record = cur?.data ?? { ...FRESH_RECORD };
         const reply = (charged) => ({ hint: step.hint, cost: hintCost(step), charged });
         if (record.hintUsed) return reply(false);
@@ -770,6 +772,10 @@ export function createApi({
           await rollbackRate();
           reply = { kind: "fallback", agent: agent.id, text: fallbackText() };
         } else {
+          // Earlier steps stay unguarded even while catch-up is open: gated
+          // knowledge already keeps their answers with their holders, and
+          // guarding common words ("espresso", "Gina") all game would mute
+          // every agent for a team that is behind.
           const leak = leakedStep({ game, text: parsed.reply, agentId: agent.id, records, phase: state.phase });
           if (leak) {
             await addEvent(g, { type: "leak", teamId: t, agent: agent.id, stepId: leak, text: `Fuite bloquée chez ${agent.name}` });

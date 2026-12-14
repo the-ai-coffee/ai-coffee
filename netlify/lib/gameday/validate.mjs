@@ -25,6 +25,7 @@ export function validateGame(game, agents) {
     phaseIds.add(p.id);
   }
   const phase = (id) => game.phases.find((p) => p.id === id);
+  if (game.catchUpUntil !== undefined && !phaseIds.has(game.catchUpUntil)) err(`catchUpUntil : phase ${game.catchUpUntil} inconnue`);
 
   // agents
   for (const id of game.agents ?? []) {

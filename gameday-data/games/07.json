@@ -1,6 +1,7 @@
 {
   "id": "07",
   "title": "L'agent disparu",
+  "catchUpUntil": "boss",
   "phases": [
     {
       "id": "lobby",

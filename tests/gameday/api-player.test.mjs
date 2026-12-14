@@ -105,7 +105,7 @@ test("team-state lists agents with availability and the visible steps", async ()
   assert.deepEqual(s.agents.map((a) => [a.id, a.available, a.introduced]), [["paul", true, false], ["mystery-2", false, false]]);
   assert.equal(s.agents[0].role, undefined, "the role shows once the agent introduced itself");
   assert.deepEqual(s.steps, [
-    { id: "c1.5", question: "Code d'autorisation ?", points: 100, status: "todo", lockedUntil: 0, value: null, hintCost: 30, hint: null },
+    { id: "c1.5", phase: "c1", late: false, question: "Code d'autorisation ?", points: 100, status: "todo", lockedUntil: 0, value: null, hintCost: 30, hint: null },
   ]);
   assert.equal(s.state.remainingSec, 1200);
 });
@@ -289,4 +289,19 @@ test("the public game names no agent; the host gets them in host-state", async (
   assert.deepEqual(hs.agents.map((a) => a.id), ["paul", "nova"]);
   assert.equal(hs.agents[1].name, "Nova");
   void host;
+});
+
+test("with catchUpUntil, an earlier step stays answerable until that phase", async () => {
+  const catchUp = { ...game, catchUpUntil: "boss" };
+  const { host, join, answer, teamState, withTeams, call } = setup({ game: catchUp });
+  await withTeams();
+  const { pid } = await join("Mike");
+  await host("start_phase", { phase: "c2" });
+  const ts = await teamState(pid);
+  assert.deepEqual(ts.steps.map((s) => [s.id, s.late, s.phase]), [["c2.1", false, "c2"], ["c1.5", true, "c1"]]);
+  assert.equal((await call("POST", "hint", { pid, stepId: "c1.5" })).status, 200);
+  assert.equal((await answer(pid, "c1.5", "OKF-2207")).body.result, "validated");
+  assert.deepEqual((await teamState(pid)).steps.map((s) => s.id), ["c2.1"]);
+  await host("start_phase", { phase: "boss" });
+  assert.equal((await answer(pid, "c2.1", "7")).status, 403, "catch-up closes when the boss starts");
 });

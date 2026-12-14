@@ -435,7 +435,11 @@ function stepCard(s) {
   const locked = s.status !== "validated" && s.lockedUntil > now;
   const flash = flashAttrs(s.id);
   const cls = `gd-card${s.status === "validated" ? " gd-card--done" : locked ? " gd-card--locked" : ""}${flash.kind ? ` gd-card--${flash.kind}` : ""}`;
-  const head = [h("span", { class: "gd-card__pts" }, `${s.points} pts`), h("p", { class: "gd-card__q" }, s.question)];
+  const head = [
+    h("span", { class: "gd-card__pts" }, `${s.points} pts`),
+    s.late ? h("span", { class: "gd-card__phase" }, (phaseOf(s.phase)?.label ?? "").split(" : ")[0]) : null,
+    h("p", { class: "gd-card__q" }, s.question),
+  ];
   if (s.status === "validated") {
     return h("article", { class: cls, style: flash.style }, head, h("p", { class: "gd-card__ok" }, `✓ Validée : ${s.value ?? ""}`), s.hint ? h("p", { class: "gd-card__hint" }, `💡 ${s.hint}`) : null);
   }
@@ -516,7 +520,20 @@ function renderSteps() {
     replace(ui.steps, title, h("p", { class: "gd-small" }, state.status === "ended" ? "Partie terminée : regardez l'écran partagé pour le podium." : "Les étapes apparaissent au lancement de chaque challenge."));
     return;
   }
-  replace(ui.steps, title, steps.map(stepCard));
+  const now = steps.filter((s) => !s.late);
+  const late = steps.filter((s) => s.late);
+  replace(
+    ui.steps,
+    title,
+    now.map(stepCard),
+    late.length
+      ? [
+          h("h3", { class: "gd-steps__late" }, "À rattraper"),
+          h("p", { class: "gd-small" }, "Les étapes non terminées des challenges précédents restent ouvertes jusqu'au boss final, pour tous leurs points."),
+          late.map(stepCard),
+        ]
+      : null,
+  );
 }
 
 function renderAll(opts) {

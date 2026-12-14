@@ -120,3 +120,7 @@ test("team presets: valid ids, names and colours, no answer in a name", () => {
   expectError((g) => (g.teamPresets[2].name = "Team OKF-2207"), /Équipe prédéfinie 3 : le nom contient la réponse de c1\.5/);
   assert.deepEqual(errorsAfter((g) => delete g.teamPresets), []);
 });
+
+test("catchUpUntil must name a phase", () => {
+  expectError((g) => (g.catchUpUntil = "zz"), /catchUpUntil : phase zz inconnue/);
+});
