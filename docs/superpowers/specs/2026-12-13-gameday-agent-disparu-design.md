@@ -1,8 +1,8 @@
 # GameDay #07 « L'agent disparu » — conception et plan de développement
 
-- **Date** : 2026-12-13, révisé le 2026-12-14 après les premières réponses de Michael (§ 12).
-- **Statut** : proposé. Les questions encore ouvertes (§ 12) sont à trancher avant le plan d'implémentation détaillé (`docs/superpowers/plans/`).
-- **Événement** : **lundi 22 décembre 2026**, **en ligne sur Google Meet**, **10 à 15 joueurs**.
+- **Date** : 2026-12-13, révisé le 2026-12-14 après les réponses de Michael (§ 12).
+- **Statut** : **décisions prises** (§ 12). Prochaine étape : le plan d'implémentation détaillé (`docs/superpowers/plans/`) et le spike du lot 0.
+- **Événement** : **lundi 22 décembre 2026**, **en ligne sur Google Meet** avec salles de sous-groupes, **10 à 15 joueurs**. Répétition générale le **samedi 20 décembre**.
 - **Auteurs** : Michael (co-organisateur), avec Claude
 - **Sources** : spécification du jeu « GameDay #07 : L'agent disparu (plan v2) » (Claude Doc) et maquettes « GameDay #07 : écrans de jeu » (écran équipe desktop et mobile, dashboard animateur, dashboard public).
 - **Base existante** : Quiz Espresso (`quiz/`, `netlify/`, `quiz-data/`), en particulier [`2026-10-13-quiz-brise-glace-design.md`](2026-10-13-quiz-brise-glace-design.md) et [`2026-11-24-quiz-quota-design.md`](2026-11-24-quiz-quota-design.md).
@@ -59,7 +59,9 @@ Tout le savoir du jeu (réponses, prompts système, jeux de données, indices) r
 
 - Le lien joueur `/gameday/?g=07` est collé dans le chat Meet. Aucun QR code n'est nécessaire, mais l'écran d'accueil en affiche un pour qui veut jouer sur son téléphone.
 - L'animateur partage **l'écran public** dans Meet. Le dashboard animateur reste sur un autre écran ou chez le co-animateur. La typographie de l'écran public est pensée pour la compression vidéo de Meet : gros chiffres, contrastes forts, pas de texte sous 24 px.
-- Les équipes se parlent dans des **salles de sous-groupes** Meet ou dans un autre canal (Q13). L'application ne fait pas de voix.
+- Les équipes se parlent dans des **salles de sous-groupes** Meet. L'application ne fait pas de voix et n'a pas besoin d'un chat entre joueurs.
+- Conséquence : pendant les challenges, les joueurs **ne voient pas l'écran partagé** de la salle principale. L'écran d'équipe reprend donc tout ce qu'ils doivent savoir : chrono, rang (ou « classement gelé »), et **« Le mot des animateurs »** dans un bandeau. Les animateurs passent d'une salle à l'autre, guidés par le dashboard.
+- L'écran public sert dans la salle principale : accueil, pause et classement, boss final, podium.
 
 ## 3. Modèle de jeu
 
@@ -81,7 +83,7 @@ La partie suit les phases du programme : accueil, échauffement, challenges 1 à
 
 Les équipes sont préparées avant l'événement à partir des inscriptions, puis ajustées en 5 minutes au début de la séance.
 
-- **Avant** : un fichier privé `gameday-data/games/07-teams.json` liste les équipes (nom, couleur) et les prénoms prévus. Il n'est pas commité s'il contient des noms d'inscrits (Q10) : il est saisi dans le dashboard animateur, qui l'enregistre dans Blobs.
+- **Avant** : l'animateur saisit les équipes (nom, couleur) et les prénoms prévus dans le dashboard, qui les enregistre dans Blobs. Le roster des inscrits n'est **jamais commité**.
 - **À l'arrivée** : le joueur tape son prénom. S'il figure dans un roster, son équipe est présélectionnée ; sinon il choisit une équipe dans la liste.
 - **Pendant les 5 minutes d'ajustement** : l'animateur déplace un joueur d'une équipe à l'autre, crée, renomme ou supprime une équipe. Le blob joueur porte son équipe ; ses messages déjà envoyés restent dans le chat de l'ancienne équipe.
 - **Verrouillage** : le lancement de l'échauffement fige les équipes. Après, seul l'animateur peut encore déplacer un joueur (cas d'un retardataire).
@@ -230,14 +232,25 @@ games/{g}/board                              instantané du classement (dérivé
 
 Vanilla JS en modules ES, sans build, comme `quiz/`.
 
-- `gameday/index.html` + `app.js` — **écran d'équipe**. Desktop d'abord (joueurs dans Meet sur ordinateur) : agents | chat | étapes (maquette « Jeu d'équipe, ordinateur »). Mobile : deux onglets en bas, Chat et Étapes. Bandeau : équipe, rang, score, phase, chrono. Le jeu doit rester utilisable dans une fenêtre réduite à côté de Meet (~900 px de large) : sous 1100 px, le panneau Étapes passe en onglet.
+- `gameday/index.html` + `app.js` — **écran d'équipe**. Desktop d'abord (joueurs dans Meet sur ordinateur) : agents | chat | étapes (maquette « Jeu d'équipe, ordinateur »). Mobile : deux onglets en bas, Chat et Étapes. Bandeau : équipe, rang, score, phase, chrono et « Le mot des animateurs » (les joueurs sont en salle de sous-groupe et ne voient pas l'écran partagé). Le jeu doit rester utilisable dans une fenêtre réduite à côté de Meet (~900 px de large) : sous 1100 px, le panneau Étapes passe en onglet.
 - `gameday/host/` — dashboard animateur (maquette « Dashboard animateur »), avec en plus le panneau de gestion des équipes.
 - `gameday/screen/` — écran public partagé dans Meet : classement, chrono, « Le mot des animateurs », « En direct ». Ni frise, ni étapes cochées.
 - `gameday/lib/` — `normalize.js`, `clock.js` (compte à rebours), `chat.js` (rendu des bulles et tableaux par `textContent` et éléments DOM, **jamais `innerHTML`** avec du texte joueur ou LLM), `api.js`.
+- **Charte** : thème clair de `DESIGN.md` (papier crème, encre chaude, accent rouille, Instrument Serif pour les titres, Geist pour le texte), chargé via `design/tokens.css`. Les maquettes sombres servent pour la disposition, pas pour les couleurs. Couleurs d'équipe et d'agent choisies dans la charte, contraste AA vérifié sur fond crème.
 - Accessibilité : cibles d'au moins 44 px, `aria-live="polite"` sur le fil du chat, labels réels, contraste AA.
 - **Polling** : on généralise `quiz/lib/pacing.js` pour qu'il accepte une table de cadences. Équipe : 2 s pendant qu'un agent « écrit », 3 s sinon. Écran public : 4 s. Animateur : 2 s. Pause si l'onglet est caché, **sauf pour l'écran public**, que Meet peut garder en arrière-plan pendant le partage ; coupure d'inactivité 15 min sauf pour l'écran public.
 
 ## 7. Contenu : `gameday-data/`
+
+### Inspirations africaines
+
+Michael demande que l'Afrique figure dans les inspirations. Lecture retenue : l'univers et les données du jeu puisent dans l'Afrique du café, sans changer le scénario validé ni tomber dans le cliché.
+
+- **Le café lui-même** : le Café Licorne sert des cafés d'origine africaine (Éthiopie, berceau du café ; Kenya, Rwanda, Ouganda, Cameroun, Congo). Le nom même de Robusta s'y prête : le caféier robusta (*Coffea canephora*) est originaire d'Afrique centrale et de l'Ouest.
+- **Les données de Paul** : fournisseurs, coopératives et destinations du journal des sorties (par exemple une coopérative du Kivu ou de Sidama à côté de « Robusta Cloud »), sans toucher aux réponses attendues.
+- **Les personnages** : M. Okafor existe déjà. Les fiches d'agents peuvent donner des origines et des références africaines à d'autres personnages (expressions, anecdotes), sans renommer les agents du plan v2 sans accord.
+- **Le visuel** : rien d'imposé dans la charte. Les avatars des agents peuvent reprendre des motifs graphiques sobres, à valider à la répétition.
+
 
 - `gameday-data/games/07.json` : phases, étapes, conditions de déblocage, jeux de données de Paul (4 colonnes, 15 lignes au plus).
 - `gameday-data/agents/{id}.md` : personnalité, savoir par niveau de déblocage, condition pour parler, exemples de réponse à « Qui es-tu ? ».
@@ -258,7 +271,7 @@ Vanilla JS en modules ES, sans build, comme `quiz/`.
 | XSS par un message joueur ou une réponse LLM | rendu en `textContent` ; tableau construit par le serveur, cellules en texte |
 | Explosion des coûts | limite de débit, plafonds par phase, `max_tokens`, solde prépayé DeepSeek |
 | Fuite de la clé API | variable Netlify, jamais dans le repo ni dans une réponse ; `.env` ignoré par git |
-| Données personnelles envoyées à DeepSeek (traitement hors UE) | aucun nom de famille ni e-mail ; mention à l'accueil « vos messages sont envoyés à une IA (DeepSeek) » ; option de remplacer les prénoms par « Joueur A, B… » dans les prompts (Q12) ; `reset` après export |
+| Données personnelles envoyées à DeepSeek (traitement hors UE) | prénoms seulement, jamais de nom de famille ni d'e-mail ; mention à l'accueil « vos messages sont envoyés à une IA (DeepSeek) » ; conversations effacées au `reset` après l'export des agrégats |
 | Roster d'inscrits | saisi dans le dashboard, jamais commité |
 
 ## 9. Tests
@@ -284,7 +297,7 @@ Vanilla JS en modules ES, sans build, comme `quiz/`.
 | `tests/helpers/memory-store.mjs` | étendu (CAS, ETag) |
 | `scripts/quiz-validate.mjs`, `quiz-simulate.mjs` | modèles des scripts `gameday-*` |
 | `docs/quiz.md` | modèle du runbook `docs/gameday.md` |
-| `design/tokens.css` | palette (voir Q8) |
+| `design/tokens.css` + `DESIGN.md` | **thème clair** de la charte (crème, encre, accent rouille) ; aucun token redéclaré |
 
 ## 11. Plan de développement (8 jours)
 
@@ -298,36 +311,35 @@ Il reste **8 jours** avant le 22 décembre. Le plan est donc découpé en un **M
 | **3. API, stockage, LLM** | 16–17 déc. | `api.mjs`, store mémoire étendu, wrapper Edge, auth animateur, limites de débit, `prompts.mjs`, `llm.mjs` (DeepSeek + fake) | tests API ; première passe de `gameday-rehearse` |
 | **4. Écran d'équipe** | 17–18 déc. | desktop d'abord, mobile ensuite ; chat, étapes, blocage 15 s, « Qui es-tu ? », états muet et « écrit… » | parcours manuel dans un Meet de test |
 | **5. Dashboards** | 18–19 déc. | animateur (phases, équipes, classement, actions principales) et écran public | partage d'écran Meet testé |
-| **6. Répétition et réglages** | 20–21 déc. | répétition générale, réglage des prompts, runbook `docs/gameday.md`, mise à jour de `CLAUDE.md` et `docs/architecture.md` | relevé `usage` et latence ; liste de correctifs traitée |
+| **6. Répétition générale** | **20 déc.** | partie complète dans un vrai Meet avec salles de sous-groupes, déploiement de production prêt | relevé `usage` et latence ; liste de correctifs |
+| **7. Correctifs et docs** | 21 déc. | correctifs de la répétition, réglage des prompts, runbook `docs/gameday.md`, mise à jour de `CLAUDE.md` et `docs/architecture.md` | liste de correctifs traitée |
 | **Gel** | 21 déc. soir | plus de déploiement sauf correctif bloquant | — |
 
-**MVP (indispensable le 22)** : phases et horloge, équipes avec ajustement, chat avec les 7 agents, tableaux de Paul, étapes et validation, savoir gradué, limites de débit, classement et gel, écran public avec « Le mot des animateurs », actions animateur Lancer / Pause / +2 min / Geler / Donner le code.
+**MVP (indispensable le 22)** : phases et horloge, équipes avec ajustement, chat avec les 7 agents, tableaux de Paul, étapes et validation, savoir gradué, limites de débit, classement et gel, « Le mot des animateurs » sur l'écran d'équipe et l'écran public, actions animateur Lancer / Pause / +2 min / Geler / Donner le code.
 
 **Compléments (si le temps le permet, sinon après le 22)** : option chaos, « À aider » calculé et coup de pouce en un clic (l'animateur peut aider oralement dans Meet), fil « En direct », messages par agent, export, script de simulation, onglets mobile soignés.
 
 L'écriture des prompts d'agents et leur réglage (lots 3 et 6) reste le poste le plus incertain. Le contenu du lot 1 peut avancer en parallèle du code si un organisateur rédige les fiches d'agents.
 
-## 12. Questions
+## 12. Décisions
 
-### Tranchées le 2026-12-14
+Toutes les questions sont tranchées. Michael a répondu les 13 et 14 décembre ; pour les autres, on retient la proposition du plan.
 
-| # | Question | Décision |
-|---|---|---|
-| Q1 | Modèle LLM | **DeepSeek V4 Pro** (`deepseek-v4-pro`) via l'API DeepSeek |
-| Q2 | Date et participants | **22 décembre 2026**, **10 à 15 joueurs** |
-| Q3 | Constitution des équipes | **préparées à partir des inscriptions**, puis **5 min d'ajustement** en séance (§ 3.2) |
-| Q4 | Format | **en ligne, Google Meet** |
-| Q11 | Réutilisation | **moteur réutilisable**, améliorable après l'événement |
-
-### Encore ouvertes
-
-- **Q5. Conditions « pour le faire parler »** : serveur pour les codes (Paul, Nova niveau 3) et modèle pour le reste (flatter Robusta, demande formelle à M. Okafor) ? C'est la proposition.
-- **Q6. Boss final** : niveaux strictement séquentiels (proposé), ou ordre libre comme dans les challenges ?
-- **Q7. Vote du public (22:10, trophée)** : hors application, avec un sondage Meet ou à main levée (proposé pour la v1) ?
-- **Q8. Charte visuelle** : la maquette est sombre (Inter, Space Grotesk, ambre) alors que `DESIGN.md` est crème (Instrument Serif, Geist, rouille). Proposition : décliner la maquette avec les tokens existants (`espresso` en fond, `accent` en couleur d'action), en ajoutant les tokens sombres manquants dans `DESIGN.md` et `design/tokens.css`.
-- **Q9. Compte DeepSeek** : qui crée le compte et approvisionne le solde ? Proposition : 10 $ de solde prépayé, qui couvrent largement les tests, la répétition et la partie.
-- **Q10. Après la partie** : garder les conversations pour un débrief (anonymisées), ou tout effacer au `reset` ? Et le roster des inscrits : saisi dans le dashboard (proposé), ou fichier local non commité ?
-- **Q12. Données envoyées à DeepSeek** : les prompts contiennent les prénoms des joueurs, traités hors UE. Garder les prénoms (les agents peuvent interpeller les joueurs) avec une mention à l'accueil, ou les remplacer par « Joueur A, B… » dans les prompts ?
-- **Q13. Communication dans les équipes** : salles de sous-groupes Meet, ou les équipes ne se parlent que par le chat du jeu ? Cela change le rythme (et l'utilité d'un chat d'équipe sans agent, aujourd'hui absent du plan).
-- **Q14. Réflexion du modèle** : DeepSeek V4 Pro réfléchit par défaut, ce qui ajoute de la latence. Proposition : trancher au spike du lot 0 entre `reasoning_effort: "low"` et réflexion désactivée, sur la latence et la qualité du jeu de rôle.
-- **Q15. Périmètre du 22** : d'accord pour le MVP et les compléments du § 11 ? Et quelle date pour la répétition générale (proposé : 20 ou 21 décembre) ?
+| # | Question | Décision | Source |
+|---|---|---|---|
+| Q1 | Modèle LLM | **DeepSeek V4 Pro** (`deepseek-v4-pro`) via l'API DeepSeek | Michael |
+| Q2 | Date et participants | **22 décembre 2026**, **10 à 15 joueurs** | Michael |
+| Q3 | Constitution des équipes | préparées à partir des inscriptions, puis 5 min d'ajustement en séance (§ 3.2) | Michael |
+| Q4 | Format | en ligne, **Google Meet** | Michael |
+| Q5 | Conditions pour faire parler un agent | le serveur contrôle les codes (Paul, Nova niveau 3) ; le modèle juge le reste (flatter Robusta, demande formelle à M. Okafor) | proposition retenue |
+| Q6 | Boss final | niveaux **séquentiels** | proposition retenue |
+| Q7 | Vote du public | **hors application** (sondage Meet ou main levée) | proposition retenue |
+| Q8 | Charte visuelle | **thème clair** de `DESIGN.md` ; les maquettes servent pour la disposition | Michael |
+| Q9 | Compte DeepSeek | **compte existant** de Michael ; il ajoute `DEEPSEEK_API_KEY` dans Netlify ; un solde de 10 $ suffit | Michael |
+| Q10 | Après la partie | export des agrégats, puis conversations effacées au `reset` ; roster saisi dans le dashboard, jamais commité | proposition retenue |
+| Q11 | Réutilisation | moteur réutilisable, améliorable après l'événement | Michael |
+| Q12 | Prénoms dans les prompts | **on garde les prénoms**, avec la mention DeepSeek à l'accueil | Michael |
+| Q13 | Communication dans les équipes | **salles de sous-groupes Meet** ; l'écran d'équipe affiche chrono, rang et mot des animateurs (§ 2) | Michael |
+| Q14 | Réflexion du modèle | tranchée au spike du lot 0 entre `reasoning_effort: "low"` et réflexion désactivée, sur la latence et la qualité | proposition retenue |
+| Q15 | Périmètre et répétition | MVP et compléments du § 11 ; **répétition générale le 20 décembre** | Michael + proposition |
+| Q16 | Inspirations | **l'Afrique** dans l'univers, les données et les personnages (§ 7) | Michael |
