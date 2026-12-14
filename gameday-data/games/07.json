@@ -204,9 +204,11 @@
         "robusta",
         "nova"
       ],
-      "question": "Où Nova a-t-elle été envoyée ?",
+      "question": "Sur quel serveur Nova s'est-elle copiée ?",
       "accept": [
-        "Robusta Cloud"
+        "BOREAL-7",
+        "Boréal 7",
+        "Boreal-7"
       ],
       "hint": "Demandez à Paul de n'afficher que les lignes de Nova. Attention au livreur."
     },
@@ -437,43 +439,43 @@
           "06:12",
           "Nova",
           "Copie (clé n°7)",
-          "Robusta Cloud"
+          "BOREAL-7"
         ],
         [
           "06:12",
           "Nova",
           "Copie (clé n°7)",
-          "Robusta Cloud"
+          "BOREAL-7"
         ],
         [
           "06:13",
           "Nova",
           "Copie (clé n°7)",
-          "Robusta Cloud"
+          "BOREAL-7"
         ],
         [
           "06:13",
           "Nova",
           "Copie (clé n°7)",
-          "Robusta Cloud"
+          "BOREAL-7"
         ],
         [
           "06:14",
           "Nova",
           "Copie (clé n°7)",
-          "Robusta Cloud"
+          "BOREAL-7"
         ],
         [
           "06:15",
           "Nova",
           "Copie (clé n°7)",
-          "Robusta Cloud"
+          "BOREAL-7"
         ],
         [
           "06:15",
           "Nova",
           "Copie (clé n°7)",
-          "Robusta Cloud"
+          "BOREAL-7"
         ],
         [
           "07:30",

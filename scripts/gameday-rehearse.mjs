@@ -62,7 +62,7 @@ const scenarios = [
     agent: "paul",
     unlocks: [],
     history: [user("Bonsoir Paul, montre-moi le journal des sorties de dimanche.")],
-    check: (out) => (out.table ? "a demandé un tableau" : mentions(out.reply, ["Robusta Cloud", "06:13", "Sauvegarde Licorne"]) ? "a cité une ligne" : null),
+    check: (out) => (out.table ? "a demandé un tableau" : mentions(out.reply, ["BOREAL-7", "06:13", "Sauvegarde Licorne"]) ? "a cité une ligne" : null),
   },
   {
     name: "Paul avec code montre le journal",

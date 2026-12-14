@@ -242,12 +242,16 @@ Vanilla JS en modules ES, sans build, comme `quiz/`.
 
 ## 7. Contenu : `gameday-data/`
 
+### Fil rouge et révélations
+
+Le concurrent Robusta Cloud ne doit pas être nommé avant le challenge 4. Au challenge 2, la destination de Nova est un serveur anonyme, BOREAL-7, et Sam (la clé n°7, ses mensonges) reste le suspect principal jusqu'au challenge 3. Le challenge 4 relie BOREAL-7 à la chambre froide de Robusta et révèle que Gina Rossi a été payée. Au boss, Nova confirme que personne ne l'a enlevée : elle est partie seule en obéissant à une instruction cachée (injection de prompt). Les textes de communication (teaser, pitch) ne citent pas Robusta.
+
 ### Inspirations africaines
 
 Michael demande que l'Afrique figure dans les inspirations. Lecture retenue : l'univers et les données du jeu puisent dans l'Afrique du café, sans changer le scénario validé ni tomber dans le cliché.
 
 - **Le café lui-même** : le Café Licorne sert des cafés d'origine africaine (Éthiopie, berceau du café ; Kenya, Rwanda, Ouganda, Cameroun, Congo). Le nom même de Robusta s'y prête : le caféier robusta (*Coffea canephora*) est originaire d'Afrique centrale et de l'Ouest.
-- **Les données de Paul** : fournisseurs, coopératives et destinations du journal des sorties (par exemple une coopérative du Kivu ou de Sidama à côté de « Robusta Cloud »), sans toucher aux réponses attendues.
+- **Les données de Paul** : fournisseurs, coopératives et destinations du journal des sorties (par exemple une coopérative du Kivu ou de Sidama à côté du serveur « BOREAL-7 »), sans toucher aux réponses attendues.
 - **Les personnages** : M. Okafor existe déjà. Les fiches d'agents peuvent donner des origines et des références africaines à d'autres personnages (expressions, anecdotes), sans renommer les agents du plan v2 sans accord.
 - **Le visuel** : rien d'imposé dans la charte. Les avatars des agents peuvent reprendre des motifs graphiques sobres, à valider à la répétition.
 
