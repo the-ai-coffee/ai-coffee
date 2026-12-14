@@ -79,6 +79,28 @@
     "robusta",
     "nova"
   ],
+  "teamPresets": [
+    {
+      "id": "torrefacteurs",
+      "name": "Les Torréfacteurs",
+      "color": "accent"
+    },
+    {
+      "id": "baobabs",
+      "name": "Les Baobabs",
+      "color": "espresso"
+    },
+    {
+      "id": "sidama",
+      "name": "Brigade Sidama",
+      "color": "ink-2"
+    },
+    {
+      "id": "kilimandjaro",
+      "name": "Cellule Kilimandjaro",
+      "color": "accent-soft"
+    }
+  ],
   "points": {
     "total": 2650,
     "perPhase": {

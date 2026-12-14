@@ -87,6 +87,24 @@ export function validateGame(game, agents) {
     if (distinct < count) err(`Ensemble ${key} : ${distinct} valeur(s) pour ${count} étape(s)`);
   }
 
+  // team presets: names shown to every player, so no answer in them
+  const presetIds = new Set();
+  (game.teamPresets ?? []).forEach((t, i) => {
+    const n = i + 1;
+    if (typeof t.id !== "string" || !/^[a-z0-9-]{1,40}$/.test(t.id)) err(`Équipe prédéfinie ${n} : identifiant invalide`);
+    else if (presetIds.has(t.id)) err(`Équipe prédéfinie en double : ${t.id}`);
+    else presetIds.add(t.id);
+    if (!nonEmpty(t.name) || t.name.length > 40) err(`Équipe prédéfinie ${n} : nom vide ou trop long (40 caractères au plus)`);
+    if (typeof t.color !== "string" || !/^[a-z0-9-]{1,20}$/.test(t.color)) err(`Équipe prédéfinie ${n} : couleur invalide`);
+    const folded = normalizeAnswer(t.name);
+    for (const st of steps) {
+      if (!Array.isArray(st.accept)) continue;
+      if (st.accept.some((a) => normalizeAnswer(a).length >= 3 && folded.includes(normalizeAnswer(a)))) {
+        err(`Équipe prédéfinie ${n} : le nom contient la réponse de ${st.id}`);
+      }
+    }
+  });
+
   // points
   if (!game.points || !Number.isInteger(game.points.total) || typeof game.points.perPhase !== "object") {
     err("Jeu : points attendus manquants (points.total, points.perPhase)");

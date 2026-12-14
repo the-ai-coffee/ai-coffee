@@ -157,3 +157,35 @@ test("reset deletes every blob of the game", async () => {
   assert.equal((await host("reset")).status, 200);
   assert.deepEqual([...store.data.keys()], ["games/other/state"]);
 });
+
+test("teams_setup creates the preset teams and deals the names out in turn", async () => {
+  const { call, host } = setup();
+  const r = await host("teams_setup", { count: 2, names: ["Ana", " Bea ", "", "Chloé", "Dan", "Eve"] });
+  assert.equal(r.status, 200);
+  assert.deepEqual(
+    r.body.teams.map((t) => [t.id, t.name, t.color, t.roster]),
+    [
+      ["torrefacteurs", "Les Torréfacteurs", "accent", ["Ana", "Chloé", "Eve"]],
+      ["baobabs", "Les Baobabs", "ink-2", ["Bea", "Dan"]],
+    ],
+  );
+  const g = (await call("GET", "game")).body;
+  assert.deepEqual(g.teams.map((t) => t.name).sort(), ["Les Baobabs", "Les Torréfacteurs"]);
+  assert.equal(g.teamPresets, undefined, "presets stay server-side until created");
+});
+
+test("teams_setup again keeps players and rewrites the rosters", async () => {
+  const { call, host, join } = setup();
+  await host("teams_setup", { count: 2, names: ["Ana", "Bea"] });
+  const ana = await join("Ana");
+  assert.equal(ana.teamId, "torrefacteurs");
+  const r = await host("teams_setup", { count: 3, names: ["Bea", "Ana", "Cy"] });
+  assert.deepEqual(r.body.teams.map((t) => t.roster), [["Bea"], ["Ana"], ["Cy"]]);
+  const h = (await call("GET", "host-state", undefined, "secret")).body;
+  assert.deepEqual(h.teams.find((t) => t.id === "torrefacteurs").players.map((p) => p.prenom), ["Ana"], "joined players stay");
+});
+
+test("teams_setup refuses a count outside the presets", async () => {
+  const { host } = setup();
+  for (const count of [0, 4, "2"]) assert.equal((await host("teams_setup", { count, names: [] })).body.error, "invalid_count");
+});

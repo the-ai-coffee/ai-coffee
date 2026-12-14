@@ -360,6 +360,28 @@ export function createApi({
       await refreshBoard(g, game);
       return { team };
     },
+    // Quick setup before the event: create the first `count` preset teams of
+    // the game (names chosen in advance) and deal the registered first names
+    // out in turn, in the order given. Existing teams keep their players;
+    // their rosters are rewritten.
+    async teams_setup({ g, game, body }) {
+      const presets = game.teamPresets ?? [];
+      if (!Number.isInteger(body.count) || body.count < 1 || body.count > presets.length) throw new HttpError(400, "invalid_count");
+      const names = (Array.isArray(body.names) ? body.names : [])
+        .map((p) => cleanText(p, MAX_PRENOM))
+        .filter(Boolean)
+        .slice(0, MAX_PLAYERS);
+      const chosen = presets.slice(0, body.count);
+      const teams = chosen.map(({ id, name, color }, i) => ({
+        id,
+        name,
+        color,
+        roster: names.filter((_, n) => n % body.count === i),
+      }));
+      await Promise.all(teams.map((team) => store.setJSON(k.team(g, team.id), team)));
+      await refreshBoard(g, game);
+      return { teams };
+    },
     async team_delete({ g, game, body }) {
       const team = await requireTeam(g, body.id);
       const players = await readAll(k.players(g));
@@ -751,6 +773,7 @@ export function createApi({
         unassigned: roster.filter((p) => !teams.some((t) => t.id === p.teamId)).map(({ pid, prenom, teamId }) => ({ pid, prenom, teamId })),
         steps: game.steps,
         unlockDefs: game.unlocks ?? {},
+        teamPresets: game.teamPresets ?? [],
         records: Object.fromEntries(teams.map((t, i) => [t.id, records[i]])),
         unlocks: Object.fromEntries(
           teams.map((t, i) => [t.id, [...activeUnlocks({ game, flags: flags[i], records: records[i], state, nowMs })]]),

@@ -13,6 +13,11 @@ export const game = {
     { id: "podium", label: "Podium", durationSec: 0, scored: false },
   ],
   agents: ["paul", "nova"],
+  teamPresets: [
+    { id: "torrefacteurs", name: "Les Torréfacteurs", color: "accent" },
+    { id: "baobabs", name: "Les Baobabs", color: "ink-2" },
+    { id: "sidama", name: "Brigade Sidama", color: "espresso" },
+  ],
   points: { total: 1010, perPhase: { c1: 100, c2: 150, c3: 160, boss: 600 } },
   steps: [
     { id: "c1.5", phase: "c1", points: 100, holder: "paul", question: "Code d'autorisation ?", accept: ["OKF-2207"], hint: "Demandez à M. Okafor." },

@@ -111,3 +111,12 @@ test("a hint cost is a whole number below the step's points", () => {
 test("a hint, now shown to players, never gives the answer", () => {
   expectError((g) => (step(g, "c1.5").hint = "Le code est OKF-2207."), /c1\.5 : l'indice donne la réponse/);
 });
+
+test("team presets: valid ids, names and colours, no answer in a name", () => {
+  expectError((g) => (g.teamPresets[0].id = "Les Torréfacteurs"), /Équipe prédéfinie 1 : identifiant invalide/);
+  expectError((g) => g.teamPresets.push(clone(g.teamPresets[0])), /Équipe prédéfinie en double : torrefacteurs/);
+  expectError((g) => (g.teamPresets[1].name = ""), /Équipe prédéfinie 2 : nom vide ou trop long/);
+  expectError((g) => (g.teamPresets[1].color = "#fff"), /Équipe prédéfinie 2 : couleur invalide/);
+  expectError((g) => (g.teamPresets[2].name = "Team OKF-2207"), /Équipe prédéfinie 3 : le nom contient la réponse de c1\.5/);
+  assert.deepEqual(errorsAfter((g) => delete g.teamPresets), []);
+});

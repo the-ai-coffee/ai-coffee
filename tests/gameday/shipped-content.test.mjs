@@ -28,3 +28,7 @@ test("game 07 opens with a one-minute, 100-point warm-up with Léa alone and a f
   const available = g.agents.filter((id) => agentAvailable(g, agents[id], "ready"));
   assert.deepEqual(available, ["lea"]);
 });
+
+test("game 07 has four preset teams for 10 to 15 players", () => {
+  assert.deepEqual(games["07"].teamPresets.map((t) => t.name), ["Les Torréfacteurs", "Les Baobabs", "Brigade Sidama", "Cellule Kilimandjaro"]);
+});

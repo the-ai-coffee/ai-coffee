@@ -265,7 +265,8 @@ function renderNote() {
 // Teams panel: rebuilt only when nothing in it has focus, so typing is never lost.
 let teamsSig = "";
 function renderTeams() {
-  if (ui.teams.contains(document.activeElement) && document.activeElement !== document.body) return;
+  // never rebuild under the host typing or picking; a focused button is fine
+  if (ui.teams.contains(document.activeElement) && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
   const sig = JSON.stringify([data.teams, data.unassigned, data.state.teamsLocked]);
   if (sig === teamsSig) return;
   teamsSig = sig;
@@ -303,6 +304,7 @@ function renderTeams() {
   replace(
     ui.teams,
     h("h2", {}, "Équipes"),
+    quickSetup(),
     h(
       "p",
       { class: "gd-row-actions" },
@@ -312,6 +314,51 @@ function renderTeams() {
     data.unassigned.length ? h("p", { class: "gd-help" }, `Sans équipe : ${data.unassigned.map((p) => p.prenom).join(", ")}`) : null,
     data.teams.map(teamForm),
     teamForm(null),
+  );
+}
+
+// Quick setup: paste the registered first names, pick a number of teams,
+// and the server creates the preset teams and deals the names out in turn.
+function quickSetup() {
+  const presets = data.teamPresets ?? [];
+  if (!presets.length) return null;
+  const names = h("textarea", { class: "gd-textarea", rows: 5, "aria-label": "Inscrits, un prénom par ligne", placeholder: "Inscrits, un prénom par ligne (ordre conservé)" });
+  const count = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Nombre d'équipes" }, presets.map((_, i) => h("option", { value: String(i + 1) }, `${i + 1} équipe${i ? "s" : ""}`)));
+  const preview = h("p", { class: "gd-small", role: "status" });
+  const list = () => names.value.split("\n").map((x) => x.trim()).filter(Boolean);
+  let touched = false;
+  const update = () => {
+    const n = list().length;
+    if (!touched) count.value = String(Math.min(presets.length, Math.max(1, Math.ceil(n / 4))));
+    const c = Number(count.value);
+    const low = Math.floor(n / c);
+    const size = n === 0 ? "rosters vides" : low === Math.ceil(n / c) ? `${low} joueurs chacune` : `${low} à ${low + 1} joueurs`;
+    preview.textContent = `${c} équipe${c > 1 ? "s" : ""}, ${size} : ${presets.slice(0, c).map((t) => t.name).join(", ")}.`;
+  };
+  names.addEventListener("input", update);
+  count.addEventListener("change", () => {
+    touched = true;
+    update();
+  });
+  update();
+  const go = h("button", { class: "gd-btn gd-btn--primary gd-btn--small", type: "button" }, "Créer les équipes et répartir");
+  go.addEventListener("click", () => {
+    if (data.teams.length && !confirm("Les listes de prénoms des équipes prédéfinies seront remplacées. Continuer ?")) return;
+    act("teams_setup", { count: Number(count.value), names: list() }).then(() => {
+      teamsSig = "";
+      names.value = "";
+      touched = false;
+      update();
+    });
+  });
+  return h(
+    "details",
+    { class: "gd-panel", style: "margin-bottom:0.75rem", open: data.teams.length === 0 },
+    h("summary", {}, "Préparation rapide : équipes prédéfinies"),
+    h("p", { class: "gd-small" }, "Collez les inscrits : ils sont répartis à tour de rôle, dans l'ordre collé. Ajustez ensuite chaque équipe ci-dessous."),
+    names,
+    h("div", { class: "gd-row-actions", style: "margin-top:0.5rem" }, count, go),
+    preview,
   );
 }
 

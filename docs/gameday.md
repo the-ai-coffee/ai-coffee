@@ -57,7 +57,8 @@ La clé animateur passe une seule fois dans le fragment `#key=…` (jamais envoy
 
 Le roster des inscrits **n'est jamais commité** : il se saisit dans le dashboard, qui l'enregistre dans Netlify Blobs.
 
-1. Ouvrir le dashboard → panneau **Équipes** → une fiche par équipe : nom, couleur, prénoms prévus (un par ligne). 3 à 4 équipes de 3 à 5 joueurs.
+0. **Préparation rapide** (le plus simple, quelques minutes avant l'événement) : dashboard → **Équipes** → « Préparation rapide : équipes prédéfinies ». Coller les inscrits, un prénom par ligne ; le nombre d'équipes est proposé automatiquement (modifiable). « Créer les équipes et répartir » crée Les Torréfacteurs, Les Baobabs, Brigade Sidama, Cellule Kilimandjaro (selon le nombre choisi) et distribue les prénoms à tour de rôle dans l'ordre collé. Relancer réécrit les rosters sans perdre les joueurs déjà connectés. La liste n'est jamais enregistrée dans le repo.
+1. Ou à la main : ouvrir le dashboard → panneau **Équipes** → une fiche par équipe : nom, couleur, prénoms prévus (un par ligne). 3 à 4 équipes de 3 à 5 joueurs.
 2. À l'arrivée, un joueur qui tape un prénom du roster rejoint son équipe automatiquement (« L'équipe prévue pour moi »). Sinon il choisit dans la liste.
 3. Les 5 minutes d'ajustement : déplacer un joueur avec le menu à côté de son prénom, créer ou renommer une équipe. Supprimer n'est possible que pour une équipe vide.
 4. Lancer la prise en main **verrouille** les équipes (bouton « Déverrouiller » si besoin). Les messages déjà envoyés restent dans l'ancienne équipe.
