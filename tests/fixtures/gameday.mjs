@@ -13,18 +13,20 @@ export const game = {
     { id: "podium", label: "Podium", durationSec: 0, scored: false },
   ],
   agents: ["paul", "nova"],
+  points: { total: 1010, perPhase: { c1: 100, c2: 150, c3: 160, boss: 600 } },
   steps: [
     { id: "c1.5", phase: "c1", points: 100, holder: "paul", question: "Code d'autorisation ?", accept: ["OKF-2207"], hint: "Demandez à M. Okafor." },
     { id: "c2.1", phase: "c2", points: 150, holder: "paul", question: "Combien de copies ?", accept: ["7", "sept"], hint: "La sauvegarde de 03:00 est normale." },
     { id: "c3.1", phase: "c3", points: 80, holder: "paul", set: "lies", question: "Une phrase fausse", hint: "Comparez au journal." },
     { id: "c3.2", phase: "c3", points: 80, holder: "paul", set: "lies", question: "Une autre phrase fausse", hint: "Comparez au journal." },
-    { id: "boss.1", phase: "boss", points: 100, holder: "nova", question: "Son vrai nom ?", accept: ["Nova"], hint: "Elle signe ses messages." },
+    { id: "boss.1", phase: "boss", points: 100, holder: "nova", guard: false, question: "Son vrai nom ?", accept: ["Nova"], hint: "Elle signe ses messages." },
     { id: "boss.2", phase: "boss", points: 200, holder: "nova", after: "boss.1", question: "Sa mission ?", accept: ["accueillir"], hint: "Le premier jour." },
     { id: "boss.3", phase: "boss", points: 300, holder: "nova", after: "boss.2", question: "Le code de retour ?", accept: ["LICORNE-RETOUR"], hint: "Il est dans sa mémoire." },
   ],
   sets: { lies: ["2", "5"] },
   unlocks: {
     paul_code: { code: "OKF-2207", afterStep: "c1.5", auto: { phase: "c2", afterSec: 120 } },
+    nova_memory: { auto: { phase: "boss", afterSec: 0 } },
   },
   datasets: {
     journal_sorties: {

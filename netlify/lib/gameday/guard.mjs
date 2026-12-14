@@ -6,12 +6,17 @@ import { normalizeAnswer } from "../../../gameday/lib/normalize.js";
 
 const MIN_LEN = 3; // shorter answers ("7") would match everywhere
 
-/** The id of the first leaked step, or null. Set steps are not checked. */
+/**
+ * The id of the first leaked step, or null. Not checked: set steps, steps
+ * marked `guard: false` (answers every agent says anyway, like a name), and
+ * the agents that hold the answer (`holder`, `sharedWith`).
+ */
 export function leakedStep({ game, text, agentId, records = {} }) {
   const haystack = normalizeAnswer(text);
   if (!haystack) return null;
   for (const step of game.steps) {
-    if (!Array.isArray(step.accept) || step.holder === agentId) continue;
+    if (!Array.isArray(step.accept) || step.guard === false) continue;
+    if (step.holder === agentId || step.sharedWith?.includes(agentId)) continue;
     if (records[step.id]?.status === "validated") continue;
     const hit = step.accept.some((a) => {
       const needle = normalizeAnswer(a);

@@ -1,3 +1,6 @@
+import agentRegistry from "../../../gameday-data/agents/index.mjs";
+import gameRegistry from "../../../gameday-data/games/index.mjs";
+
 // Access to the private GameDay content and its public projections.
 // Allowlists, not denylists: a new secret field can never leak by default.
 
@@ -27,3 +30,6 @@ export function createContent({ games, agents }) {
     },
   };
 }
+
+/** The shipped content, bundled into the Edge Function. */
+export const content = createContent({ games: gameRegistry, agents: agentRegistry });

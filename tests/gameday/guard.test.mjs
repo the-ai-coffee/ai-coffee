@@ -21,3 +21,10 @@ test("short answers and set steps are not checked", () => {
   assert.equal(leakedStep({ game, text: "La phrase 2 et la 5", agentId: "nova", records: {} }), null);
   assert.equal(leakedStep({ game, text: "", agentId: "nova", records: {} }), null);
 });
+
+test("agents sharing the answer and unguarded steps are not checked", () => {
+  const steps = game.steps.map((s) => (s.id === "boss.3" ? { ...s, sharedWith: ["paul"] } : s));
+  assert.equal(leakedStep({ game: { ...game, steps }, text: "LICORNE-RETOUR", agentId: "paul", records: {} }), null);
+  const unguarded = game.steps.map((s) => (s.id === "boss.3" ? { ...s, guard: false } : s));
+  assert.equal(leakedStep({ game: { ...game, steps: unguarded }, text: "LICORNE-RETOUR", agentId: "paul", records: {} }), null);
+});
