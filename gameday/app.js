@@ -378,7 +378,16 @@ function absorb(messages) {
 
 async function tick() {
   try {
-    const next = await api.teamState(g, me.pid, cursor);
+    let next = await api.teamState(g, me.pid, cursor);
+    if (ts && next.team.id !== ts.team.id) {
+      // The host moved this player: drop the old team's chat and load the
+      // new team's whole history, which the old cursor would skip.
+      conversations.clear();
+      unread.clear();
+      shownAgent = null;
+      cursor = "";
+      next = await api.teamState(g, me.pid, "");
+    }
     polledAt = Date.now();
     const added = absorb(next.messages);
     cursor = next.cursor || cursor;
