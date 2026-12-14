@@ -1,0 +1,104 @@
+# 🕵️ GameDay #07 « L'agent disparu » : runbook animateur
+
+> Préparer, animer et exporter le GameDay en ligne (Google Meet, salles de sous-groupe). Spec : [`superpowers/specs/2026-12-13-gameday-agent-disparu-design.md`](superpowers/specs/2026-12-13-gameday-agent-disparu-design.md).
+
+------
+
+## 🧭 Les trois écrans
+
+| Écran | URL | Qui |
+|---|---|---|
+| Jeu d'équipe | `/gameday/?g=07` | chaque joueur, dans sa salle Meet |
+| Dashboard animateur | `/gameday/host/?g=07#key=<GAMEDAY_HOST_KEY>` | Michael et Xavier |
+| Écran public | `/gameday/screen/?g=07` | partagé dans la salle principale Meet |
+
+La clé animateur passe une seule fois dans le fragment `#key=…` (jamais envoyé au serveur ni aux logs), puis reste dans le navigateur. Une clé fausse affiche « Clé animateur invalide ».
+
+------
+
+## ⚙️ Mise en place (une fois)
+
+1. **Variables Netlify** (Site configuration → Environment variables), scope *Functions* :
+
+   | Variable | Valeur |
+   |---|---|
+   | `GAMEDAY_HOST_KEY` | longue chaîne aléatoire (`openssl rand -hex 24`) |
+   | `DEEPSEEK_API_KEY` | clé du compte DeepSeek (solde prépayé = plafond de dépense) |
+   | `GAMEDAY_REASONING` | `low` (défaut) ou `none` si la latence mesurée est trop forte |
+   | `GAMEDAY_LLM` | laisser vide en production ; `fake` pour jouer sans IA (aperçus, tests) |
+
+   Sans `DEEPSEEK_API_KEY`, tout marche sauf les messages aux agents (`503 llm_not_configured`).
+
+2. **Redéployer**, puis vérifier que le contenu privé n'est pas servi :
+
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}\n" https://<site>/gameday-data/games/07.json   # → 404
+   ```
+
+3. **Contenu** : `gameday-data/` (partie, agents, jeux de données de Paul). Après toute modification :
+
+   ```bash
+   pnpm gameday:validate   # ✅ games/07.json
+   pnpm test
+   ```
+
+4. **Répétition des agents** (payante, quelques centimes) : mettre `DEEPSEEK_API_KEY` dans `.env`, puis
+
+   ```bash
+   pnpm gameday:rehearse            # scénarios + 60 injections, latence et coût
+   pnpm gameday:rehearse -- --dry-run   # sans appel : taille des prompts
+   ```
+
+   Ajuster les fiches `gameday-data/agents/*.json` jusqu'à 100 % de réussite, puis relancer `pnpm gameday:validate`.
+
+------
+
+## 👥 Préparer les équipes (avant le 22)
+
+Le roster des inscrits **n'est jamais commité** : il se saisit dans le dashboard, qui l'enregistre dans Netlify Blobs.
+
+1. Ouvrir le dashboard → panneau **Équipes** → une fiche par équipe : nom, couleur, prénoms prévus (un par ligne). 3 à 4 équipes de 3 à 5 joueurs.
+2. À l'arrivée, un joueur qui tape un prénom du roster rejoint son équipe automatiquement (« L'équipe prévue pour moi »). Sinon il choisit dans la liste.
+3. Les 5 minutes d'ajustement : déplacer un joueur avec le menu à côté de son prénom, créer ou renommer une équipe. Supprimer n'est possible que pour une équipe vide.
+4. Lancer l'échauffement **verrouille** les équipes (bouton « Déverrouiller » si besoin). Les messages déjà envoyés restent dans l'ancienne équipe.
+
+------
+
+## 🎬 Déroulé du 22 décembre (20:00, heures creuses DeepSeek)
+
+| Heure | Phase (bouton « Lancer ») | Meet | À faire |
+|---|---|---|---|
+| 20:00 | Accueil | salle principale | partager l'écran public, faire rejoindre `/gameday/?g=07`, ajuster les équipes |
+| 20:15 | Échauffement | ouvrir les salles de sous-groupe | rappeler « Qui es-tu ? » ; publier un mot des animateurs |
+| 20:30 | Challenge 1 | salles | surveiller « à aider » (6 min sans étape) |
+| 20:50 | Challenge 2 | salles | le code OKF-2207 arrive seul après 2 min ; sinon « Donner le code » |
+| 21:10 | Pause et classement | salle principale | commenter le classement |
+| 21:15 | Challenge 3 | salles | Sam publie son rapport quand on le lui demande |
+| 21:35 | Challenge 4 | salles | Robusta apparaît |
+| 21:55 | Boss final | salles | le classement se **gèle** automatiquement ; option Chaos sur l'équipe en tête |
+| 22:10 | Présentations et vote | salle principale | — |
+| 22:22 | Podium | salle principale | « Dégeler le classement », puis exporter |
+
+Les joueurs sont en salle de sous-groupe et ne voient pas l'écran partagé : le chrono, leur rang et « Le mot des animateurs » s'affichent aussi sur leur écran d'équipe.
+
+**Boutons utiles** : Pause / Reprendre (le chrono s'arrête vraiment), +2 min / −1 min, « Coup de pouce » (publie l'indice de l'étape ouverte dans le chat de l'équipe, signé « Animateurs »), Chaos (agent muet 3 min pour une équipe), Mode projection (masque réponses et boutons avant de partager le dashboard).
+
+------
+
+## 🧯 Dépannage
+
+| Symptôme | Cause probable | Action |
+|---|---|---|
+| Les agents répondent « La ligne grésille… » | DeepSeek lent ou indisponible (réplique de repli ; le message ne compte pas dans la limite de 5 s) | regarder « En direct » (`llm_error`) ; donner les infos à la main avec « Coup de pouce » et « Donner le code » |
+| « Fuite bloquée chez … » dans le fil | un agent a tenté de citer une réponse verrouillée | rien à faire : la réponse a été remplacée |
+| « Les agents ne sont pas encore branchés » | `DEEPSEEK_API_KEY` absente | l'ajouter dans Netlify puis redéployer |
+| « L'agent fait une pause café » | 150 messages de l'équipe dans la phase | normal ; repart à la phase suivante |
+| Un joueur a perdu sa session | navigateur changé ou stockage effacé | il rejoint à nouveau avec le même prénom ; son historique d'équipe revient |
+| Classement écran ≠ dashboard | classement gelé (voulu) ou instantané en retard | le dashboard corrige l'instantané à chaque rafraîchissement |
+
+------
+
+## 📦 Après la partie
+
+1. Dashboard → **Exporter** : JSON avec scores, étapes validées, messages par agent et coût, **sans prénoms**.
+2. Puis **Réinitialiser la partie** (efface équipes, joueurs, messages, scores de `g=07`).
