@@ -49,6 +49,14 @@ export function validateGame(game, agents) {
     if (!Number.isInteger(s.points) || s.points <= 0) err(`Étape ${s.id} : points invalides`);
     if (!nonEmpty(s.question)) err(`Étape ${s.id} : question vide`);
     if (!nonEmpty(s.hint)) err(`Étape ${s.id} : indice vide`);
+    if (s.hintCost !== undefined && (!Number.isInteger(s.hintCost) || s.hintCost < 0 || s.hintCost >= s.points)) {
+      err(`Étape ${s.id} : coût d'indice invalide (entier entre 0 et les points de l'étape)`);
+    }
+    // players can buy the hint: it must not contain the answer
+    if (nonEmpty(s.hint) && Array.isArray(s.accept)) {
+      const hint = normalizeAnswer(s.hint);
+      if (s.accept.some((a) => normalizeAnswer(a).length >= 3 && hint.includes(normalizeAnswer(a)))) err(`Étape ${s.id} : l'indice donne la réponse`);
+    }
     if (!isAgent(s.holder) || (s.sharedWith ?? []).some((a) => !isAgent(a))) err(`Étape ${s.id} : détenteur inconnu`);
 
     const hasAccept = s.accept !== undefined;

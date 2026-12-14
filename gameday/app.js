@@ -49,6 +49,8 @@ let sending = false;
 const conversations = new Map(); // agent → Map(id → message)
 const unread = new Map(); // agent → count
 const stepErrors = new Map(); // stepId → text
+const hintArmed = new Map(); // stepId → ms until which the hint button asks for confirmation
+const HINT_CONFIRM_MS = 5000;
 let loop = null;
 let ui = null; // stable nodes of the game view
 
@@ -311,7 +313,7 @@ function stepCard(s) {
   const cls = `gd-card${s.status === "validated" ? " gd-card--done" : locked ? " gd-card--locked" : ""}`;
   const head = [h("span", { class: "gd-card__pts" }, `${s.points} pts`), h("p", { class: "gd-card__q" }, s.question)];
   if (s.status === "validated") {
-    return h("article", { class: cls }, head, h("p", { class: "gd-card__ok" }, `✓ Validée : ${s.value ?? ""}`));
+    return h("article", { class: cls }, head, h("p", { class: "gd-card__ok" }, `✓ Validée : ${s.value ?? ""}`), s.hint ? h("p", { class: "gd-card__hint" }, `💡 ${s.hint}`) : null);
   }
   const input = h("input", { class: "gd-input", maxlength: 200, "aria-label": `Réponse : ${s.question}`, disabled: locked, autocomplete: "off" });
   const button = h("button", { class: "gd-btn gd-btn--accent", type: "submit", disabled: locked || ts.state.status !== "running" }, locked ? `${Math.ceil((s.lockedUntil - now) / 1000)} s` : "Valider");
@@ -337,7 +339,35 @@ function stepCard(s) {
     button,
   );
   const msg = stepErrors.get(s.id) || (locked ? `Bloquée : réessayer dans ${Math.ceil((s.lockedUntil - now) / 1000)} s` : "");
-  return h("article", { class: cls }, head, form, h("p", { class: "gd-error", role: "status" }, msg));
+  return h("article", { class: cls }, head, form, hintBlock(s), h("p", { class: "gd-error", role: "status" }, msg));
+}
+
+// A paid hint: the first click arms the button, the second one buys it, so
+// nobody spends the team's points by accident.
+function hintBlock(s) {
+  if (s.hint) return h("p", { class: "gd-card__hint" }, `💡 ${s.hint}`);
+  if (s.hintCost === null || s.hintCost === undefined) return null;
+  const armed = (hintArmed.get(s.id) ?? 0) > Date.now();
+  const label = armed ? `Confirmer : −${s.hintCost} pts pour l'équipe` : `💡 Indice (−${s.hintCost} pts)`;
+  const btn = h("button", { class: `gd-btn gd-btn--hint${armed ? " gd-btn--armed" : ""}`, type: "button", disabled: ts.state.status !== "running" }, label);
+  btn.addEventListener("click", async () => {
+    if (!armed) {
+      hintArmed.set(s.id, Date.now() + HINT_CONFIRM_MS);
+      renderSteps();
+      setTimeout(renderSteps, HINT_CONFIRM_MS + 50);
+      return;
+    }
+    hintArmed.delete(s.id);
+    btn.disabled = true;
+    try {
+      await api.hint(g, me.pid, s.id);
+      stepErrors.set(s.id, "");
+    } catch (ex) {
+      stepErrors.set(s.id, errorText(ex));
+    }
+    loop?.wake();
+  });
+  return h("div", { class: "gd-card__hintbar" }, btn);
 }
 
 function renderSteps() {

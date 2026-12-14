@@ -101,3 +101,13 @@ test("agents and phases of the game exist", () => {
   expectError((g) => g.phases.push(clone(g.phases[0])), /Phase en double : lobby/);
 });
 test("fallbacks are required", () => expectError((g) => (g.fallbacks = []), /Aucune réplique de repli/));
+
+test("a hint cost is a whole number below the step's points", () => {
+  expectError((g) => (step(g, "c1.5").hintCost = 100), /c1\.5 : coût d'indice invalide/);
+  expectError((g) => (step(g, "c1.5").hintCost = -5), /c1\.5 : coût d'indice invalide/);
+  assert.deepEqual(errorsAfter((g) => (step(g, "c1.5").hintCost = 0)), []);
+});
+
+test("a hint, now shown to players, never gives the answer", () => {
+  expectError((g) => (step(g, "c1.5").hint = "Le code est OKF-2207."), /c1\.5 : l'indice donne la réponse/);
+});

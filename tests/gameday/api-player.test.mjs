@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setup, T0 } from "../helpers/gameday-api.mjs";
+import { game } from "../fixtures/gameday.mjs";
 
 const SECRETS = ["OKF-2207", "accept", "persona", "hint", "rows", "LICORNE", "knowledge"];
 
@@ -103,7 +104,9 @@ test("team-state lists agents with availability and the visible steps", async ()
   s = await teamState(pid);
   assert.deepEqual(s.agents.map((a) => [a.id, a.available, a.introduced]), [["paul", true, false], ["nova", false, false]]);
   assert.equal(s.agents[0].role, undefined, "the role shows once the agent introduced itself");
-  assert.deepEqual(s.steps, [{ id: "c1.5", question: "Code d'autorisation ?", points: 100, status: "todo", lockedUntil: 0, value: null }]);
+  assert.deepEqual(s.steps, [
+    { id: "c1.5", question: "Code d'autorisation ?", points: 100, status: "todo", lockedUntil: 0, value: null, hintCost: 30, hint: null },
+  ]);
   assert.equal(s.state.remainingSec, 1200);
 });
 
@@ -234,7 +237,9 @@ test("team-state never exposes answers or hints of unvalidated steps", async () 
   const { pid } = await join("Mike");
   await host("start_phase", { phase: "c1" });
   const text = JSON.stringify(await teamState(pid));
-  for (const secret of SECRETS) assert.ok(!text.includes(secret), `team-state leaks ${secret}`);
+  // the "hint" field exists (null until bought); the hint texts must not
+  const secrets = [...SECRETS.filter((x) => x !== "hint"), ...game.steps.map((st) => st.hint)];
+  for (const secret of secrets) assert.ok(!text.includes(secret), `team-state leaks ${secret}`);
 });
 
 test("unknown game, route and method", async () => {

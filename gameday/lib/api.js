@@ -53,6 +53,7 @@ export const api = {
   message: (g, pid, agent, text, intro = false) =>
     request(`/message${qs(g)}`, { method: "POST", body: { pid, agent, text, intro }, timeout: MESSAGE_TIMEOUT_MS }),
   answer: (g, pid, stepId, value) => request(`/answer${qs(g)}`, { method: "POST", body: { pid, stepId, value } }),
+  hint: (g, pid, stepId) => request(`/hint${qs(g)}`, { method: "POST", body: { pid, stepId } }),
   screenState: (g) => request(`/screen-state${qs(g)}`),
   hostState: (g, key, conversation = {}) => request(`/host-state${qs(g, conversation)}`, { key }),
   host: (g, key, action, extra = {}) => request(`/host${qs(g)}`, { method: "POST", key, body: { action, ...extra } }),

@@ -54,3 +54,10 @@ test("network failures are ApiError network", async (t) => {
   });
   await assert.rejects(api.screenState("07"), (e) => e.status === 0 && e.code === "network");
 });
+
+test("hint posts the player and the step", async (t) => {
+  const calls = stubFetch(t, ok({ hint: "x", cost: 30, charged: true }));
+  assert.deepEqual(await api.hint("07", "p1", "c1.5"), { hint: "x", cost: 30, charged: true });
+  assert.equal(calls[0].url, "/api/gameday/hint?g=07");
+  assert.deepEqual(JSON.parse(calls[0].init.body), { pid: "p1", stepId: "c1.5" });
+});

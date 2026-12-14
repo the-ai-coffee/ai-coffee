@@ -45,7 +45,22 @@ export function checkAnswer({ game, step, value, record, records = {}, nowMs, by
   return { result: "wrong", record: { ...record, attempts, lockedUntil: nowMs + LOCK_MS } };
 }
 
-/** Sum of the points of the validated steps. Unknown step ids count for nothing. */
+/**
+ * Points a team pays to read a step's hint: the step's own `hintCost`, or
+ * 30 % of its points rounded to the nearest ten.
+ */
+export function hintCost(step) {
+  if (Number.isInteger(step.hintCost)) return step.hintCost;
+  return Math.round((step.points * 0.3) / 10) * 10;
+}
+
+/**
+ * Points of the validated steps, minus the hints the team bought (paid
+ * whether or not the step was then validated). Unknown step ids count for nothing.
+ */
 export function teamScore(game, records = {}) {
-  return game.steps.reduce((sum, s) => sum + (isValidated(records[s.id]) ? s.points : 0), 0);
+  return game.steps.reduce(
+    (sum, s) => sum + (isValidated(records[s.id]) ? s.points : 0) - (records[s.id]?.hintUsed ? hintCost(s) : 0),
+    0,
+  );
 }

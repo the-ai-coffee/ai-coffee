@@ -111,6 +111,10 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .gd-card form { display: flex; gap: 0.4rem; }
 .gd-card form .gd-btn { min-width: 6.5rem; white-space: nowrap; }
 .gd-card__ok { color: var(--ink); font-weight: 600; }
+.gd-card__hintbar { margin-top: 0.4rem; }
+.gd-btn--hint { font-size: 0.85rem; min-height: 36px; padding: 0.2rem 0.6rem; background: transparent; }
+.gd-btn--armed { border-color: var(--ink); font-weight: 600; }
+.gd-card__hint { margin: 0.5rem 0 0; font-size: 0.9rem; color: var(--ink-2); }
 
 .gd-tabs { display: none; }
 

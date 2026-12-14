@@ -162,8 +162,9 @@ function renderBoard() {
       h("td", {}, String(row.score)),
       steps.map((s) => {
         const r = rec[s.id];
-        const mark = r?.status === "validated" ? "✓" : r?.attempts ? "✗" : "·";
-        const title = r?.status === "validated" ? `${r.by ?? ""} · ${r.value ?? ""}` : r?.attempts ? `${r.attempts} essai(s)` : "à faire";
+        const mark = (r?.status === "validated" ? "✓" : r?.attempts ? "✗" : "·") + (r?.hintUsed ? "💡" : "");
+        const base = r?.status === "validated" ? `${r.by ?? ""} · ${r.value ?? ""}` : r?.attempts ? `${r.attempts} essai(s)` : "à faire";
+        const title = r?.hintUsed ? `${base} · indice acheté` : base;
         return h("td", { class: r?.status === "validated" ? "gd-cell-ok" : "gd-cell-todo", title }, mark);
       }),
       h("td", {}, `${done}/${steps.length}`, help.length ? h("span", { class: "gd-help" }, ` · à aider (${help.map((x) => (x.reason === "stuck" ? "bloquée" : "code manquant")).join(", ")})`) : null),

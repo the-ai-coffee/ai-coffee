@@ -47,5 +47,6 @@ export const ERRORS = {
   invalid_value: "Réponse trop longue.",
   llm_not_configured: "Les agents ne sont pas encore branchés. Prévenez les animateurs.",
   unknown_game: "Partie introuvable : vérifiez le lien.",
+  already_validated: "Étape déjà validée par votre équipe.",
 };
 export const errorText = (err) => ERRORS[err?.code] ?? "Une erreur est survenue. Réessayez.";

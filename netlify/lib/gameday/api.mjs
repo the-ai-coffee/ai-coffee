@@ -11,7 +11,7 @@ import { leakedStep } from "./guard.mjs";
 import { activeUnlocks, agentAvailable, detectUnlockCode, knowledgeFor } from "./knowledge.mjs";
 import { LlmError, usageUsd } from "./llm.mjs";
 import { HISTORY_LIMIT, buildPrompt, parseAgentOutput } from "./prompts.mjs";
-import { LOCK_MS, checkAnswer, teamScore, visibleSteps } from "./steps.mjs";
+import { LOCK_MS, checkAnswer, hintCost, teamScore, visibleSteps } from "./steps.mjs";
 import { renderTable } from "./tables.mjs";
 
 export const MAX_PLAYERS = 80;
@@ -488,6 +488,9 @@ export function createApi({
           status: r.status,
           lockedUntil: r.lockedUntil ?? 0,
           value: r.status === "validated" ? r.value : null,
+          // the hint itself only once the team paid for it
+          hintCost: s.hint ? hintCost(s) : null,
+          hint: s.hint && r.hintUsed ? s.hint : null,
         };
       });
 
@@ -558,6 +561,33 @@ export function createApi({
           await refreshBoard(g, game);
         }
         return respond();
+      }
+      throw new HttpError(409, "busy");
+    },
+
+    // A paid hint: the team pays hintCost(step) once, and every teammate then
+    // sees the hint on the card. The flag lives in the step record, so the
+    // conditional write that guards answers guards the charge too.
+    async "POST hint"({ g, game, req }) {
+      const body = await readBody(req);
+      const player = await requirePlayer(g, body.pid);
+      const t = player.teamId;
+      const step = game.steps.find((s) => s.id === body.stepId);
+      if (!step || !step.hint) throw new HttpError(404, "unknown_step");
+      const state = await readState(g);
+      const phase = game.phases.find((p) => p.id === state.phase);
+      if (!phase?.scored || !isOpen(state, now())) throw new HttpError(409, "phase_closed");
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const [cur, records] = await Promise.all([store.getWithMetadata(k.step(g, t, step.id), { type: "json" }), readRecords(g, t)]);
+        if (!visibleSteps(game, state.phase, records).some((s) => s.id === step.id)) throw new HttpError(403, "step_not_visible");
+        const record = cur?.data ?? { ...FRESH_RECORD };
+        const reply = (charged) => ({ hint: step.hint, cost: hintCost(step), charged });
+        if (record.hintUsed) return reply(false);
+        if (record.status === "validated") throw new HttpError(409, "already_validated");
+        const res = await store.setJSON(k.step(g, t, step.id), { ...record, hintUsed: true }, cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
+        if (!res.modified) continue; // a teammate wrote first: re-read and decide again
+        await refreshBoard(g, game);
+        return reply(true);
       }
       throw new HttpError(409, "busy");
     },
