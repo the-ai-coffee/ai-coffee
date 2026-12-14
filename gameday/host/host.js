@@ -75,7 +75,12 @@ function remaining() {
   return st.status === "running" ? Math.max(0, st.remainingSec - (Date.now() - polledAt) / 1000) : st.remainingSec;
 }
 
+// Replacing an open native <select> closes it: leave a region alone while
+// the host is picking in one of its menus.
+const pickingIn = (region) => region.contains(document.activeElement) && document.activeElement.tagName === "SELECT";
+
 function renderHead() {
+  if (pickingIn(ui.head)) return;
   const st = data.state;
   const idx = game.phases.findIndex((p) => p.id === st.phase);
   const next = game.phases[idx + 1];
@@ -127,6 +132,7 @@ function toggleProjection() {
 // ---------- board ----------
 
 function renderBoard() {
+  if (pickingIn(ui.board)) return;
   const st = data.state;
   const steps = data.steps.filter((s) => s.phase === st.phase);
   const rankOf = Object.fromEntries(data.board.map((r) => [r.teamId, r]));
