@@ -75,3 +75,23 @@ test("GAMEDAY_DELAYS matches the plan", () => {
     screen: { lobby: 4000, running: 4000, paused: 4000, ended: 10000 },
   });
 });
+
+test("an untimed phase (durationSec null) stays open with no clock", () => {
+  const u = startPhase({ id: "ready", durationSec: null }, at("19:00:00"));
+  assert.equal(u.durationSec, null);
+  assert.equal(remainingSec(u, at("23:00:00")), null);
+  assert.equal(isOpen(u, at("23:00:00")), true);
+  assert.equal(isOpen(pause(u, at("19:01:00")), at("19:02:00")), false);
+  assert.equal(extend(u, 120), u);
+  assert.equal(formatClock(remainingSec(u, at("19:00:00"))), "--:--");
+});
+
+test("clockText labels untimed, paused and idle clocks", async () => {
+  const { clockText } = await import("../../gameday/lib/clock.js");
+  assert.equal(clockText("running", 125), "02:05");
+  assert.equal(clockText("paused", 60), "⏸ 01:00");
+  assert.equal(clockText("running", null), "sans chrono");
+  assert.equal(clockText("paused", null), "⏸ sans chrono");
+  assert.equal(clockText("lobby", null), "");
+  assert.equal(clockText("ended", null), "");
+});

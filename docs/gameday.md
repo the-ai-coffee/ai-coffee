@@ -70,7 +70,7 @@ Le roster des inscrits **n'est jamais commité** : il se saisit dans le dashboar
 | Heure | Phase (bouton « Lancer ») | Meet | À faire |
 |---|---|---|---|
 | 20:00 | Accueil | salle principale | partager l'écran public, faire rejoindre `/gameday/?g=07`, ajuster les équipes |
-| 20:14 | Prise en main (1 min, 100 pts) | salle principale | chaque équipe demande « Qui es-tu ? » à Léa et saisit son mot de passe ; l'indice est gratuit. Une équipe sans ✓ a un souci de connexion : la dépanner avant d'ouvrir les salles (+2 min si besoin) |
+| 20:14 | Prise en main (sans chrono, 100 pts) | salle principale | l'écran d'enquête s'ouvre pour tous ; chaque équipe demande « Qui es-tu ? » à Léa et saisit son mot de passe ; l'indice est gratuit. Pas de chrono : la phase reste ouverte jusqu'à « Lancer » l'Échauffement. Attendre le ✓ de chaque équipe ; une équipe sans ✓ a un souci de connexion, la dépanner d'abord |
 | 20:15 | Échauffement | ouvrir les salles de sous-groupe | rappeler « Qui es-tu ? » ; publier un mot des animateurs |
 | 20:30 | Challenge 1 | salles | surveiller « à aider » (6 min sans étape) |
 | 20:50 | Challenge 2 | salles | le code OKF-2207 arrive seul après 2 min ; sinon « Donner le code » |

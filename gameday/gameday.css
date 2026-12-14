@@ -155,3 +155,43 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .gd-board__rank { font-family: var(--serif); font-size: 2.4rem; color: var(--accent); }
 .gd-board__score { font-family: var(--mono); }
 .gd-frozen { font-size: 1.6rem; color: var(--ink-2); margin: 0 0 0.75rem; }
+
+/* ---------- waiting room: the café front before the « Prise en main » ---------- */
+.gd-cafe { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--rule); background: var(--paper-2); }
+.gd-cafe--join { margin-bottom: 1.5rem; }
+.gd-cafe--screen { margin-top: 2rem; max-width: 56rem; }
+.gd-wait { max-width: 40rem; margin: 2rem auto; padding: 0 1.25rem; text-align: center; }
+.gd-wait .gd-cafe { margin-bottom: 1.5rem; }
+.gd-wait .gd-kicker { text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.8rem; color: var(--accent); font-weight: 600; margin: 0 0 0.25rem; }
+.gd-wait__team { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 500; margin: 0.25rem 0 1rem; }
+.gd-wait__lead { font-family: var(--serif); font-size: 1.6rem; line-height: 1.2; margin: 0 0 0.5rem; }
+.gd-wait__clock { font-family: var(--mono); color: var(--ink-2); margin-top: 1rem; }
+
+/* ---------- answer feedback: a shake for a wrong answer, a glow for a right one ---------- */
+.gd-card--wrong { animation: gd-shake 0.5s ease-in-out, gd-flash-wrong 1.5s ease-out; }
+.gd-card--wrong .gd-error { animation: gd-pop-text 0.5s ease-out; animation-delay: inherit; }
+.gd-card--right { animation: gd-flash-right 1.5s ease-out; }
+.gd-card--right .gd-card__ok, .gd-card--right .gd-error { animation: gd-pop-text 0.6s ease-out; animation-delay: inherit; color: var(--ink); }
+@keyframes gd-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+@keyframes gd-flash-wrong {
+  0% { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 45%, transparent); background: color-mix(in oklch, var(--accent) 12%, var(--paper-3)); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes gd-flash-right {
+  0% { border-color: var(--accent-soft); box-shadow: 0 0 0 4px color-mix(in oklch, var(--accent-soft) 70%, transparent); transform: scale(1.02); }
+  30% { transform: scale(1); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes gd-pop-text {
+  0% { opacity: 0; transform: translateY(-4px) scale(1.08); }
+  100% { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gd-card--wrong, .gd-card--right, .gd-card--wrong .gd-error, .gd-card--right .gd-card__ok, .gd-card--right .gd-error { animation: none; }
+}

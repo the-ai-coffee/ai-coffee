@@ -250,3 +250,17 @@ test("unknown game, route and method", async () => {
   assert.deepEqual(await call("GET", "nope"), { status: 404, body: { error: "not_found" } });
   assert.deepEqual(await call("GET", "join"), { status: 405, body: { error: "method_not_allowed" } });
 });
+
+test("an untimed phase has no clock and keeps accepting answers until the host moves on", async () => {
+  const untimed = { ...game, phases: game.phases.map((p) => (p.id === "c1" ? { ...p, durationSec: null } : p)) };
+  const { host, join, answer, teamState, withTeams, clock } = setup({ game: untimed });
+  await withTeams();
+  const { pid } = await join("Mike");
+  await host("start_phase", { phase: "c1" });
+  clock.advance(3 * 3600 * 1000);
+  const ts = await teamState(pid);
+  assert.equal(ts.state.remainingSec, null);
+  assert.equal(ts.state.status, "running");
+  assert.equal((await answer(pid, "c1.5", "OKF-2207")).status, 200);
+  assert.equal((await host("extend", { deltaSec: 120 })).status, 200, "+2 min is a harmless no-op");
+});

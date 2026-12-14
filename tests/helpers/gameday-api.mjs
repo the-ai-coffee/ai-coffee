@@ -10,9 +10,9 @@ export const T0 = Date.parse("2026-12-22T19:00:00Z");
  * `call(method, path, body, key)` → { status, body }; `host(action, extra)`
  * uses the host key; `join(prenom, teamId)` returns the join body.
  */
-export function setup({ hostKey = "secret", llm, now, llmClock, llmBudgetMs } = {}) {
+export function setup({ hostKey = "secret", llm, now, llmClock, llmBudgetMs, game: gameOverride } = {}) {
   const store = memoryStore();
-  const content = createContent({ games: { t1: game }, agents });
+  const content = createContent({ games: { t1: gameOverride ?? game }, agents });
   const clock = {
     t: T0,
     advance(ms) {

@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-labelledby="t d">
+  <title id="t">Le Café Licorne</title>
+  <desc id="d">La devanture du Café Licorne au petit matin : enseigne à la licorne, store rayé, une tasse fumante en vitrine, la porte entrouverte et un baobab sur le trottoir.</desc>
+  <defs>
+    <pattern id="bogolan" width="40" height="20" patternUnits="userSpaceOnUse">
+      <rect width="40" height="20" fill="#3b2a1f"/>
+      <path d="M0 10 L10 2 L20 10 L30 2 L40 10" fill="none" stroke="#e9dcc3" stroke-width="2"/>
+      <circle cx="10" cy="15" r="1.8" fill="#e9dcc3"/>
+      <circle cx="30" cy="15" r="1.8" fill="#e9dcc3"/>
+    </pattern>
+    <pattern id="awning" width="56" height="60" patternUnits="userSpaceOnUse">
+      <rect width="28" height="60" fill="#c8643a"/>
+      <rect x="28" width="28" height="60" fill="#f3ebdd"/>
+    </pattern>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6d9b4"/>
+      <stop offset="1" stop-color="#efe6d6"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7e3bd"/>
+      <stop offset="1" stop-color="#e8b979"/>
+    </linearGradient>
+  </defs>
+
+  <!-- sky and morning sun -->
+  <rect width="800" height="500" fill="url(#sky)"/>
+  <circle cx="690" cy="90" r="46" fill="#e7a56b" opacity="0.55"/>
+
+  <!-- baobab -->
+  <g fill="#6e5440">
+    <path d="M60 430 C70 360 64 300 78 250 L112 250 C126 300 120 360 132 430 Z"/>
+    <path d="M84 256 C70 220 40 214 22 196 M96 252 C96 214 88 186 96 160 M106 254 C124 222 150 214 170 192" stroke="#6e5440" stroke-width="9" fill="none" stroke-linecap="round"/>
+  </g>
+  <g fill="#8a9a5b" opacity="0.9">
+    <ellipse cx="24" cy="188" rx="26" ry="14"/>
+    <ellipse cx="96" cy="150" rx="30" ry="16"/>
+    <ellipse cx="172" cy="184" rx="28" ry="14"/>
+  </g>
+
+  <!-- building -->
+  <rect x="200" y="96" width="460" height="336" fill="#3b2a1f"/>
+  <rect x="200" y="96" width="460" height="20" fill="url(#bogolan)"/>
+  <rect x="200" y="412" width="460" height="20" fill="url(#bogolan)"/>
+
+  <!-- sign -->
+  <rect x="262" y="128" width="336" height="66" rx="6" fill="#f3ebdd"/>
+  <text x="452" y="173" text-anchor="middle" font-family="'Instrument Serif', Georgia, 'Times New Roman', serif" font-size="40" fill="#3b2a1f" letter-spacing="1">Café Licorne</text>
+  <!-- unicorn head on the sign -->
+  <g transform="translate(288 136)">
+    <path d="M8 46 C6 30 12 20 22 16 L30 2 L32 18 C40 22 44 30 42 40 L34 40 C30 36 26 38 26 46 Z" fill="#c8643a"/>
+    <path d="M30 2 L32 18 L27 17 Z" fill="#e7a56b"/>
+    <path d="M22 16 C14 18 10 26 8 34 C12 30 14 30 16 32 C14 26 18 22 22 22 C20 26 22 30 24 30 C24 24 26 20 30 18 Z" fill="#e7a56b"/>
+    <circle cx="33" cy="27" r="2" fill="#f3ebdd"/>
+  </g>
+
+  <!-- awning -->
+  <path d="M232 206 L628 206 L648 252 L212 252 Z" fill="url(#awning)"/>
+  <path d="M212 252 q 18 14 36 0 q 18 14 36 0 q 18 14 36 0 q 18 14 36 0 q 18 14 36 0 q 18 14 36 0 q 18 14 36 0 q 18 14 36 0 q 18 14 36 0 q 18 14 36 0 q 18 14 36 0 q 18 14 36 0" fill="#c8643a"/>
+
+  <!-- window -->
+  <rect x="236" y="276" width="236" height="136" fill="url(#glass)"/>
+  <rect x="236" y="276" width="236" height="136" fill="none" stroke="#2a1d15" stroke-width="6"/>
+  <line x1="354" y1="276" x2="354" y2="412" stroke="#2a1d15" stroke-width="4"/>
+  <!-- cup with steam -->
+  <g transform="translate(270 330)">
+    <path d="M0 18 H52 V40 C52 56 40 64 26 64 C12 64 0 56 0 40 Z" fill="#f3ebdd"/>
+    <path d="M52 26 C66 26 66 48 52 48" fill="none" stroke="#f3ebdd" stroke-width="6"/>
+    <ellipse cx="26" cy="18" rx="26" ry="5" fill="#6e4a33"/>
+    <path d="M14 10 C8 0 20 -6 14 -16 M28 10 C22 0 34 -6 28 -16 M42 10 C36 0 48 -6 42 -16" fill="none" stroke="#fffaf0" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+  </g>
+  <!-- coffee sacks on the shelf -->
+  <g transform="translate(372 360)">
+    <path d="M0 52 C-2 24 4 6 14 0 H38 C48 6 54 24 52 52 Z" fill="#b98a5b"/>
+    <path d="M60 52 C58 28 64 10 72 6 H92 C100 10 106 28 104 52 Z" fill="#a37548"/>
+    <text x="26" y="36" text-anchor="middle" font-family="Georgia, serif" font-size="10" fill="#3b2a1f">SIDAMA</text>
+    <text x="82" y="38" text-anchor="middle" font-family="Georgia, serif" font-size="10" fill="#3b2a1f">KIVU</text>
+  </g>
+
+  <!-- door, ajar -->
+  <rect x="500" y="276" width="128" height="136" fill="#f7e3bd"/>
+  <path d="M500 276 L590 290 L590 412 L500 412 Z" fill="#c8643a"/>
+  <circle cx="578" cy="352" r="4" fill="#f3ebdd"/>
+  <rect x="500" y="276" width="128" height="136" fill="none" stroke="#2a1d15" stroke-width="6"/>
+  <!-- "closed for now" card on the door -->
+  <g transform="translate(512 300) rotate(-4)">
+    <line x1="22" y1="-10" x2="22" y2="0" stroke="#2a1d15" stroke-width="2"/>
+    <rect x="-4" y="0" width="54" height="26" rx="3" fill="#f3ebdd" stroke="#2a1d15" stroke-width="2"/>
+    <text x="23" y="17" text-anchor="middle" font-family="Georgia, serif" font-size="11" fill="#3b2a1f">Bientôt</text>
+  </g>
+
+  <!-- pavement -->
+  <rect x="0" y="432" width="800" height="68" fill="#d9ccb5"/>
+  <rect x="0" y="432" width="800" height="6" fill="#c3b398"/>
+  <!-- plant pot by the door -->
+  <g transform="translate(660 380)">
+    <path d="M0 52 L6 20 H34 L40 52 Z" fill="#c8643a"/>
+    <path d="M20 20 C10 0 2 -8 -6 -10 M20 20 C20 0 24 -14 30 -22 M20 20 C30 4 40 -2 48 -2" stroke="#5d7346" stroke-width="5" fill="none" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -3,7 +3,7 @@
 import { pacedLoop } from "../../quiz/lib/pacing.js";
 import { api } from "../lib/api.js";
 import { messageNode } from "../lib/chat.js";
-import { GAMEDAY_DELAYS, formatClock } from "../lib/clock.js";
+import { GAMEDAY_DELAYS, clockText } from "../lib/clock.js";
 import { errorText, h, replace, tokenColor } from "../lib/dom.js";
 
 const g = new URLSearchParams(location.search).get("g") ?? "07";
@@ -120,7 +120,7 @@ function renderHead() {
 function renderClock() {
   if (!data) return;
   const sec = remaining();
-  ui.clock.textContent = data.state.status === "paused" ? `⏸ ${formatClock(sec)}` : formatClock(sec);
+  ui.clock.textContent = clockText(data.state.status, sec);
 }
 
 function toggleProjection() {

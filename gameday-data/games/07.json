@@ -11,7 +11,7 @@
     {
       "id": "ready",
       "label": "Prise en main",
-      "durationSec": 60,
+      "durationSec": null,
       "scored": true
     },
     {

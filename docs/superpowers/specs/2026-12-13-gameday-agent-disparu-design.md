@@ -244,7 +244,7 @@ Vanilla JS en modules ES, sans build, comme `quiz/`.
 
 ### Prise en main et indices payants
 
-- **Prise en main** : une phase notée d'une minute juste après l'accueil. Seule Léa est disponible ; elle donne le mot de passe « TOP DÉPART » dès qu'on lui dit bonjour. L'étape vaut 100 points et son indice est gratuit, pour apprendre le bouton. Elle vérifie que chaque équipe sait écrire à un agent et valider une réponse, et elle fige les équipes.
+- **Prise en main** : une phase notée **sans chrono** juste après l'accueil (`durationSec: null`) : elle reste ouverte jusqu'à ce que l'animateur lance l'échauffement, une fois que chaque équipe a validé (une minute s'est révélée trop courte au test). Avant elle, l'écran joueur et l'écran partagé montrent seulement la devanture du Café Licorne ; l'interface d'enquête s'ouvre au lancement de la prise en main. Seule Léa est disponible ; elle donne le mot de passe « TOP DÉPART » dès qu'on lui dit bonjour. L'étape vaut 100 points et son indice est gratuit, pour apprendre le bouton. Elle vérifie que chaque équipe sait écrire à un agent et valider une réponse, et elle fige les équipes.
 - **Indices payants** : chaque carte d'étape propose son indice contre 30 % de ses points, arrondis à la dizaine (`hintCost` par étape pour un autre montant). Deux clics pour confirmer. L'indice acheté est visible par toute l'équipe, et son coût est retiré du score même si l'étape n'est pas validée. Le drapeau vit dans l'enregistrement de l'étape, protégé par la même écriture conditionnelle que les réponses. Un indice ne doit jamais contenir la réponse (vérifié par le validateur). « Coup de pouce » de l'animateur reste gratuit.
 
 ### Fil rouge et révélations

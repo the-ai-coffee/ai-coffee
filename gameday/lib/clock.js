@@ -13,7 +13,7 @@ export const MIN_DURATION_SEC = 60;
 
 /**
  * State fields for a phase that starts now.
- * @param {{ id: string, durationSec: number }} phase
+ * @param {{ id: string, durationSec: number | null }} phase  null = untimed: open until the host launches the next phase
  * @param {number} nowMs
  */
 export function startPhase(phase, nowMs) {
@@ -21,7 +21,7 @@ export function startPhase(phase, nowMs) {
     phase: phase.id,
     status: "running",
     startedAt: nowMs,
-    durationSec: phase.durationSec,
+    durationSec: phase.durationSec ?? null,
     pausedAt: null,
     pausedTotalSec: 0,
   };
@@ -47,9 +47,11 @@ export function remainingSec(state, nowMs) {
   return Math.max(0, Math.ceil(state.durationSec - elapsedSec(state, nowMs)));
 }
 
-/** True while answers and messages are accepted. */
+/** True while answers and messages are accepted. An untimed phase stays open while it runs. */
 export function isOpen(state, nowMs) {
-  return state?.status === "running" && (remainingSec(state, nowMs) ?? 0) > 0;
+  if (state?.status !== "running") return false;
+  if (!Number.isFinite(state.durationSec)) return true;
+  return remainingSec(state, nowMs) > 0;
 }
 
 /** Freezes the clock. Returns the same object when already paused or not running. */
@@ -70,8 +72,9 @@ export function resume(state, nowMs) {
   };
 }
 
-/** Adds (or removes) time; the phase never lasts less than 60 s in total. */
+/** Adds (or removes) time; the phase never lasts less than 60 s in total. No-op on an untimed phase. */
 export function extend(state, deltaSec) {
+  if (!Number.isFinite(state.durationSec)) return state;
   const durationSec = Math.max(MIN_DURATION_SEC, Math.round(state.durationSec + deltaSec));
   return { ...state, durationSec };
 }
@@ -81,4 +84,16 @@ export function formatClock(sec) {
   if (!Number.isFinite(sec)) return "--:--";
   const s = Math.max(0, Math.floor(sec));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Clock text for a screen: "13:42", "⏸ 13:42", "sans chrono" for a running
+ * untimed phase, "" when no phase runs.
+ * @param {string} status
+ * @param {number | null} sec
+ */
+export function clockText(status, sec) {
+  if (status !== "running" && status !== "paused") return "";
+  const text = Number.isFinite(sec) ? formatClock(sec) : "sans chrono";
+  return status === "paused" ? `⏸ ${text}` : text;
 }

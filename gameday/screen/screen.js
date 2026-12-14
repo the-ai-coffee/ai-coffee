@@ -3,7 +3,7 @@
 // never idles out.
 import { pacedLoop } from "../../quiz/lib/pacing.js";
 import { api } from "../lib/api.js";
-import { GAMEDAY_DELAYS, formatClock } from "../lib/clock.js";
+import { GAMEDAY_DELAYS, clockText } from "../lib/clock.js";
 import { errorText, h, replace, tokenColor } from "../lib/dom.js";
 
 const g = new URLSearchParams(location.search).get("g") ?? "07";
@@ -24,7 +24,7 @@ function remaining() {
 function renderClock() {
   if (!data) return;
   const sec = remaining();
-  ui.clock.textContent = data.state.status === "paused" ? `⏸ ${formatClock(sec)}` : sec === null ? "" : formatClock(sec);
+  ui.clock.textContent = clockText(data.state.status, sec);
   ui.clock.classList.toggle("gd-clock--low", sec !== null && sec <= 120);
 }
 
@@ -59,6 +59,13 @@ function render() {
       ),
     ),
   );
+  if (st.status === "lobby" || !st.phase || st.phase === game.phases[0]?.id) {
+    // before the « Prise en main »: the café front instead of an empty feed
+    if (!ui.feed.querySelector(".gd-cafe")) {
+      replace(ui.feed, h("img", { class: "gd-cafe gd-cafe--screen", src: "../media/cafe-licorne.svg", alt: "La devanture du Café Licorne, porte entrouverte, avec une pancarte « Bientôt »", width: 800, height: 500 }));
+    }
+    return;
+  }
   replace(
     ui.feed,
     h("h2", { class: "gd-screen__phase", style: "font-size:2rem;margin-top:2rem" }, "En direct"),

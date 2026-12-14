@@ -4,7 +4,7 @@ import { pacedLoop } from "../quiz/lib/pacing.js";
 import { cleanPseudo } from "../quiz/lib/pseudo.js";
 import { ApiError, api } from "./lib/api.js";
 import { messageNode } from "./lib/chat.js";
-import { GAMEDAY_DELAYS, formatClock } from "./lib/clock.js";
+import { GAMEDAY_DELAYS, clockText } from "./lib/clock.js";
 import { errorText, h, replace, tokenColor } from "./lib/dom.js";
 
 const params = new URLSearchParams(location.search);
@@ -49,10 +49,27 @@ let sending = false;
 const conversations = new Map(); // agent → Map(id → message)
 const unread = new Map(); // agent → count
 const stepErrors = new Map(); // stepId → text
+// Answer feedback animations. A card is rebuilt every second while it is
+// locked, so the animation resumes where it was (negative delay) instead of
+// replaying, and stops being applied once it is over.
+const stepFlash = new Map(); // stepId → { kind: "wrong" | "right", at }
+const FLASH_MS = 1500;
+function flashAttrs(stepId) {
+  const f = stepFlash.get(stepId);
+  const elapsed = f ? Date.now() - f.at : Infinity;
+  if (elapsed >= FLASH_MS) return { kind: null, style: "" };
+  return { kind: f.kind, style: `animation-delay:-${Math.round(elapsed)}ms` };
+}
 const hintArmed = new Map(); // stepId → ms until which the hint button asks for confirmation
 const HINT_CONFIRM_MS = 5000;
 let loop = null;
-let ui = null; // stable nodes of the game view
+let ui = null; // stable nodes of the game view (null while waiting)
+let wait = null; // stable nodes of the waiting view (null in the game)
+const CAFE_IMAGE = "media/cafe-licorne.svg";
+const CAFE_ALT = "La devanture du Café Licorne, porte entrouverte, avec une pancarte « Bientôt »";
+
+/** Before the « Prise en main » opens, players only see the café front. */
+const isWaiting = (state) => state.status === "lobby" || !state.phase || state.phase === game.phases[0]?.id;
 
 const phaseOf = (id) => game.phases.find((p) => p.id === id);
 const agentInfo = (id) => game.agents.find((a) => a.id === id);
@@ -114,6 +131,7 @@ function renderJoin(error = "") {
         }
       },
     },
+    h("img", { class: "gd-cafe gd-cafe--join", src: CAFE_IMAGE, alt: CAFE_ALT, width: 800, height: 500 }),
     h("p", { class: "gd-kicker" }, "AI Coffee · GameDay"),
     h("h1", { class: "gd-title" }, game.title),
     h("p", { class: "gd-muted" }, "Nova, l'agent qui orchestre le Café Licorne, a disparu. Votre équipe enquête en interrogeant les autres agents."),
@@ -134,9 +152,52 @@ function renderJoin(error = "") {
   prenom.focus();
 }
 
+// ---------- waiting view ----------
+
+function buildWaitView() {
+  ui = null;
+  wait = {
+    team: h("p", { class: "gd-wait__team" }),
+    clock: h("p", { class: "gd-wait__clock", "aria-label": "Ouverture dans" }),
+    note: h("p", { class: "gd-note", "aria-live": "polite" }),
+    error: h("p", { class: "gd-error", role: "status" }),
+  };
+  replace(
+    app,
+    h(
+      "section",
+      { class: "gd-wait" },
+      h("img", { class: "gd-cafe", src: CAFE_IMAGE, alt: CAFE_ALT, width: 800, height: 500 }),
+      h("p", { class: "gd-kicker" }, "AI Coffee · GameDay"),
+      h("h1", { class: "gd-title" }, game.title),
+      wait.team,
+      h("p", { class: "gd-wait__lead" }, "Le Café Licorne n'a pas encore ouvert ses portes."),
+      h("p", { class: "gd-muted" }, "Restez dans la salle principale. Votre écran d'enquête s'ouvrira tout seul au lancement de la prise en main."),
+      wait.clock,
+      wait.note,
+      wait.error,
+    ),
+  );
+}
+
+function renderWait() {
+  if (!wait) buildWaitView();
+  const { team, state } = ts;
+  replace(wait.team, h("span", { class: "gd-dot", style: `background:${tokenColor(team.color)}` }), `${me.prenom} · ${team.name}`);
+  wait.note.textContent = state.hostNote ?? "";
+  renderWaitClock();
+}
+
+function renderWaitClock() {
+  if (!wait || !ts) return;
+  const sec = remainingNow();
+  wait.clock.textContent = Number.isFinite(sec) ? `Ouverture prévue dans ${clockText(ts.state.status, sec)}` : "";
+}
+
 // ---------- game view ----------
 
 function buildGameView() {
+  wait = null;
   ui = {
     team: h("div", { class: "gd-team" }),
     rank: h("div", { class: "gd-stat" }),
@@ -229,7 +290,7 @@ function remainingNow() {
 function renderClock() {
   if (!ui || !ts) return;
   const sec = remainingNow();
-  ui.clock.textContent = ts.state.status === "paused" ? `⏸ ${formatClock(sec)}` : formatClock(sec);
+  ui.clock.textContent = clockText(ts.state.status, sec) || "--:--";
   ui.clock.classList.toggle("gd-clock--low", sec !== null && sec <= 120);
 }
 
@@ -334,10 +395,11 @@ function renderChat(opts) {
 function stepCard(s) {
   const now = Date.now();
   const locked = s.status !== "validated" && s.lockedUntil > now;
-  const cls = `gd-card${s.status === "validated" ? " gd-card--done" : locked ? " gd-card--locked" : ""}`;
+  const flash = flashAttrs(s.id);
+  const cls = `gd-card${s.status === "validated" ? " gd-card--done" : locked ? " gd-card--locked" : ""}${flash.kind ? ` gd-card--${flash.kind}` : ""}`;
   const head = [h("span", { class: "gd-card__pts" }, `${s.points} pts`), h("p", { class: "gd-card__q" }, s.question)];
   if (s.status === "validated") {
-    return h("article", { class: cls }, head, h("p", { class: "gd-card__ok" }, `✓ Validée : ${s.value ?? ""}`), s.hint ? h("p", { class: "gd-card__hint" }, `💡 ${s.hint}`) : null);
+    return h("article", { class: cls, style: flash.style }, head, h("p", { class: "gd-card__ok" }, `✓ Validée : ${s.value ?? ""}`), s.hint ? h("p", { class: "gd-card__hint" }, `💡 ${s.hint}`) : null);
   }
   const input = h("input", { class: "gd-input", maxlength: 200, "aria-label": `Réponse : ${s.question}`, disabled: locked, autocomplete: "off" });
   const button = h("button", { class: "gd-btn gd-btn--accent", type: "submit", disabled: locked || ts.state.status !== "running" }, locked ? `${Math.ceil((s.lockedUntil - now) / 1000)} s` : "Valider");
@@ -346,16 +408,28 @@ function stepCard(s) {
     {
       onsubmit: async (e) => {
         e.preventDefault();
-        if (!input.value.trim()) return;
+        const value = input.value.trim();
+        if (!value) return;
         button.disabled = true;
         try {
-          const r = await api.answer(g, me.pid, s.id, input.value);
-          stepErrors.set(s.id, r.result === "wrong" ? "Mauvaise réponse. Réessayez dans 15 s." : r.result === "locked" ? "Étape bloquée par une erreur récente." : "");
+          const r = await api.answer(g, me.pid, s.id, value);
+          const shown = value.length > 40 ? `${value.slice(0, 40)}…` : value;
+          if (r.result === "wrong") {
+            stepErrors.set(s.id, `✗ « ${shown} » : mauvaise réponse. Réessayez dans 15 s.`);
+            stepFlash.set(s.id, { kind: "wrong", at: Date.now() });
+          } else if (r.result === "locked") {
+            stepErrors.set(s.id, "Étape bloquée par une erreur récente.");
+            stepFlash.set(s.id, { kind: "wrong", at: Date.now() });
+          } else {
+            stepErrors.set(s.id, "✓ Bonne réponse !");
+            stepFlash.set(s.id, { kind: "right", at: Date.now() });
+          }
         } catch (ex) {
           stepErrors.set(s.id, errorText(ex));
         }
         input.blur();
         button.blur();
+        if (ui) renderSteps();
         loop?.wake();
       },
     },
@@ -363,7 +437,7 @@ function stepCard(s) {
     button,
   );
   const msg = stepErrors.get(s.id) || (locked ? `Bloquée : réessayer dans ${Math.ceil((s.lockedUntil - now) / 1000)} s` : "");
-  return h("article", { class: cls }, head, form, hintBlock(s), h("p", { class: "gd-error", role: "status" }, msg));
+  return h("article", { class: cls, style: flash.style }, head, form, hintBlock(s), h("p", { class: "gd-error", role: "status" }, msg));
 }
 
 // A paid hint: the first click arms the button, the second one buys it, so
@@ -379,7 +453,7 @@ function hintBlock(s) {
     if (!armed) {
       hintArmed.set(s.id, Date.now() + HINT_CONFIRM_MS);
       renderSteps();
-      setTimeout(renderSteps, HINT_CONFIRM_MS + 50);
+      setTimeout(() => ui && renderSteps(), HINT_CONFIRM_MS + 50);
       return;
     }
     hintArmed.delete(s.id);
@@ -447,7 +521,11 @@ async function tick() {
     const added = absorb(next.messages);
     cursor = next.cursor || cursor;
     ts = next;
-    renderAll({ scroll: added });
+    if (isWaiting(ts.state)) renderWait();
+    else {
+      if (!ui) buildGameView();
+      renderAll({ scroll: added });
+    }
   } catch (err) {
     if (err instanceof ApiError && err.status === 404 && err.code === "unknown_player") {
       store.clear();
@@ -458,6 +536,7 @@ async function tick() {
       return;
     }
     if (ui) ui.chatError.textContent = errorText(err);
+    if (wait) wait.error.textContent = errorText(err);
     throw err;
   }
 }
@@ -484,20 +563,29 @@ async function sendMessage(text, intro) {
 }
 
 function startGame() {
-  buildGameView();
+  ui = null;
+  wait = null;
+  replace(app, h("p", { class: "gd-lead" }, "Chargement…"));
   loop = pacedLoop({
     role: "team",
     table: GAMEDAY_DELAYS,
     tick,
     status: () => (ts?.agents.some((a) => a.typing) ? "typing" : (ts?.state.status ?? "lobby")),
     signature: () => `${cursor}|${ts?.state.phase}|${ts?.state.status}|${ts?.team.score}`,
-    onPause: () => (ui.chatError.textContent = "En pause faute d'activité : touchez l'écran pour reprendre."),
-    onResume: () => (ui.chatError.textContent = ""),
+    onPause: () => {
+      const line = ui?.chatError ?? wait?.error;
+      if (line) line.textContent = "En pause faute d'activité : touchez l'écran pour reprendre.";
+    },
+    onResume: () => {
+      const line = ui?.chatError ?? wait?.error;
+      if (line) line.textContent = "";
+    },
   });
 }
 
 // one-second refresh for the clock and the lock countdowns
 setInterval(() => {
+  if (wait) return void renderWaitClock();
   if (!ts || !ui) return;
   renderClock();
   const now = Date.now();
