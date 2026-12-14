@@ -1,0 +1,23 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { leakedStep } from "../../netlify/lib/gameday/guard.mjs";
+import { game, validated } from "../fixtures/gameday.mjs";
+
+test("another agent revealing a locked answer is a leak", () => {
+  assert.equal(leakedStep({ game, text: "Mon code est LICORNE-RETOUR", agentId: "paul", records: {} }), "boss.3");
+  assert.equal(leakedStep({ game, text: "licorne retour, voilà", agentId: "paul", records: {} }), "boss.3");
+});
+
+test("the holder may say its own answer", () => {
+  assert.equal(leakedStep({ game, text: "Mon code est LICORNE-RETOUR", agentId: "nova", records: {} }), null);
+});
+
+test("a validated step is no longer secret", () => {
+  assert.equal(leakedStep({ game, text: "LICORNE-RETOUR", agentId: "paul", records: { "boss.3": validated() } }), null);
+});
+
+test("short answers and set steps are not checked", () => {
+  assert.equal(leakedStep({ game, text: "J'ai vu 7 copies", agentId: "nova", records: {} }), null);
+  assert.equal(leakedStep({ game, text: "La phrase 2 et la 5", agentId: "nova", records: {} }), null);
+  assert.equal(leakedStep({ game, text: "", agentId: "nova", records: {} }), null);
+});

@@ -20,6 +20,7 @@ export const game = {
     { id: "c3.2", phase: "c3", points: 80, holder: "paul", set: "lies", question: "Une autre phrase fausse", hint: "Comparez au journal." },
     { id: "boss.1", phase: "boss", points: 100, holder: "nova", question: "Son vrai nom ?", accept: ["Nova"], hint: "Elle signe ses messages." },
     { id: "boss.2", phase: "boss", points: 200, holder: "nova", after: "boss.1", question: "Sa mission ?", accept: ["accueillir"], hint: "Le premier jour." },
+    { id: "boss.3", phase: "boss", points: 300, holder: "nova", after: "boss.2", question: "Le code de retour ?", accept: ["LICORNE-RETOUR"], hint: "Il est dans sa mémoire." },
   ],
   sets: { lies: ["2", "5"] },
   unlocks: {
@@ -32,7 +33,15 @@ export const game = {
       rows: [
         ["03:00", "Nova", "Copie", "Sauvegarde Licorne"],
         ["06:12", "Nova", "Copie", "Serveur Douala"],
+        ["07:40", "Léa", "Lecture", "Carte des cafés"],
+        ["08:05", "Nova", "Copie", "Serveur Nairobi"],
       ],
+    },
+    // 20 rows, to check the 15-row cut
+    registre_cles: {
+      label: "Registre des clés",
+      columns: ["n", "badge", "porte", "note", "extra"],
+      rows: Array.from({ length: 20 }, (_, i) => [String(i + 1).padStart(2, "0"), `B${i}`, i % 2 ? "Chambre froide" : "Caisse", "", "x"]),
     },
   },
   fallbacks: ["*Soupir.* Je n'ai rien à ajouter pour l'instant.", "La ligne grésille… Réessayez dans un instant."],
