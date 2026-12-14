@@ -54,6 +54,7 @@ const INITIAL_STATE = Object.freeze({
   pausedAt: null,
   pausedTotalSec: 0,
   frozenBoard: null,
+  frozenAt: null, // ms; the public feed stops here while the board is frozen
   hostNote: null,
   teamsLocked: false,
 });
@@ -278,7 +279,10 @@ export function createApi({
       if (phase.durationSec === 0) next.status = "ended";
       // Leaving the first phase (the lobby) fixes the teams; the host can still move players.
       if (game.phases.indexOf(phase) > 0) next.teamsLocked = true;
-      if (phase.freezeBoard && state.frozenBoard === null) next.frozenBoard = await liveBoard(g, game, await readTeams(g));
+      if (phase.freezeBoard && state.frozenBoard === null) {
+        next.frozenBoard = await liveBoard(g, game, await readTeams(g));
+        next.frozenAt = nowMs;
+      }
       await writeState(g, next);
       return publicState(next, nowMs);
     },
@@ -302,12 +306,12 @@ export function createApi({
       return publicState(next, now());
     },
     async freeze({ g, game, state }) {
-      const next = { ...state, frozenBoard: await liveBoard(g, game, await readTeams(g)) };
+      const next = { ...state, frozenBoard: await liveBoard(g, game, await readTeams(g)), frozenAt: now() };
       await writeState(g, next);
       return publicState(next, now());
     },
     async unfreeze({ g, game, state }) {
-      const next = { ...state, frozenBoard: null };
+      const next = { ...state, frozenBoard: null, frozenAt: null };
       await writeState(g, next);
       await refreshBoard(g, game);
       return publicState(next, now());
@@ -660,9 +664,11 @@ export function createApi({
       return {
         state: publicState(state, now()),
         board: state.frozenBoard ?? board ?? [],
-        // only score events: leaks and LLM errors are for the host
+        // only score events: leaks and LLM errors are for the host; while
+        // frozen, later points would give the hidden ranking away
         events: events
           .filter((e) => e.type === "validated")
+          .filter((e) => state.frozenBoard === null || Date.parse(e.at) < (state.frozenAt ?? 0))
           .slice(-EVENTS_ON_SCREEN)
           .map(({ at, type, teamId, points, text }) => ({ at, type, teamId, points, text })),
       };

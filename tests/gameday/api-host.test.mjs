@@ -62,10 +62,13 @@ test("frozen board hides live ranks from teams and the screen, not the host", as
   assert.equal(s.team.rank, null);
   const screen = (await call("GET", "screen-state")).body;
   assert.ok(screen.board.every((row) => row.score === 0), "screen shows the snapshot");
+  assert.deepEqual(screen.events, [], "the feed would give the frozen scores away");
   const h = (await call("GET", "host-state", undefined, "secret")).body;
   assert.equal(h.board.find((row) => row.teamId === "a").score, 100);
   await host("unfreeze");
-  assert.equal((await call("GET", "screen-state")).body.board[0].score, 100);
+  const after = (await call("GET", "screen-state")).body;
+  assert.equal(after.board[0].score, 100);
+  assert.equal(after.events.length, 1, "the feed comes back on unfreeze");
 });
 
 test("starting the boss phase freezes the board", async () => {
