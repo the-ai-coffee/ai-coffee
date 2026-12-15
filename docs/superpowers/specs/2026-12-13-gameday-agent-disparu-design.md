@@ -77,7 +77,7 @@ La partie suit les phases du programme : accueil, échauffement, challenges 1 à
 
 - Le temps restant est **calculé** : `durationSec - (now - startedAt - pausedTotalSec)`. Aucun minuteur côté serveur (l'Edge est sans état). Le client affiche un compte à rebours recalé à chaque poll.
 - Les étapes d'une phase se ferment à la fin de son chrono : toute validation après l'échéance renvoie `409 phase_closed`.
-- Les effets temporels (le code OKF-2207 remis 2 min après le début du challenge 2, la fin du mutisme chaos) sont **évalués à la lecture** (« lazy »), jamais planifiés.
+- Les effets temporels (le code OKF-2207 remis 2 min après le début du challenge 2) sont **évalués à la lecture** (« lazy »), jamais planifiés.
 
 ### 3.2 Équipes
 
@@ -181,7 +181,6 @@ Avec ~600 messages d'agent pour 10 à 15 joueurs, une partie coûte **environ 1,
 | Gérer les équipes | créer, renommer, supprimer, déplacer un joueur (§ 3.2) |
 | Geler le classement | `frozenBoard` = instantané ; équipes et écran public ne voient plus que l'instantané ; l'animateur voit le live |
 | Dégeler (podium) | révèle le classement réel |
-| Chaos : agent muet | `teams/{t}/mutes/{agent}` = `{until: now + 180 s}` (par défaut sur l'équipe en tête) |
 | Donner le code | débloque Paul pour une équipe |
 | Coup de pouce | publie l'indice `hint` de l'étape bloquée dans le chat de l'équipe, en bulle « Animateurs » |
 | Le mot des animateurs | texte libre affiché sur l'écran public |
@@ -198,7 +197,7 @@ Même squelette que `netlify/lib/quiz/api.mjs` : table de routes `"METHOD nom"`,
 |---|---|---|
 | `GET game` | public | titre, phases, équipes (noms, couleurs), sans aucun contenu privé |
 | `POST join` | public | `{prenom, teamId?}` → `{pid, teamId}` (UUID secret, en `localStorage`) ; équipe présélectionnée par le roster |
-| `GET team-state?pid=&since=` | joueur | en-tête d'équipe (score, rang, phase, chrono), agents (présentés, muets, « écrit… »), étapes visibles avec leur état, **nouveaux messages depuis le curseur** |
+| `GET team-state?pid=&since=` | joueur | en-tête d'équipe (score, rang, phase, chrono), agents (présentés, « écrit… »), étapes visibles avec leur état, **nouveaux messages depuis le curseur** |
 | `POST message` | joueur | `{pid, agent, text, intro?}` → enregistre, appelle le LLM, renvoie la réponse (synchrone pour l'auteur ; les coéquipiers la reçoivent au poll suivant) |
 | `POST answer` | joueur | `{pid, stepId, value}` → `validated` \| `wrong` (+ `lockedUntil`) \| `locked` \| `already_validated` \| `phase_closed` |
 | `GET screen-state` | public | classement (gelé ou non), phase, chrono, mot des animateurs, fil « En direct » |
@@ -219,7 +218,6 @@ games/{g}/players/{pid}/rate                 dernier envoi (CAS)
 games/{g}/teams/{t}/msgs/{agent}/{ts}-{rnd}  un message (user | agent | hint) + usage LLM
 games/{g}/teams/{t}/steps/{stepId}           {status, lockedUntil, attempts, by, at} (CAS)
 games/{g}/teams/{t}/flags                    agents présentés, Paul débloqué… (CAS)
-games/{g}/teams/{t}/mutes/{agent}            mutisme chaos
 games/{g}/events/{ts}-{rnd}                  fil d'événements
 games/{g}/board                              instantané du classement (dérivé, autoréparé)
 ```
@@ -286,7 +284,7 @@ Michael demande que l'Afrique figure dans les inspirations. Lecture retenue : l'
 ## 9. Tests
 
 - **Unitaires, TDD** (`tests/gameday/*.test.mjs`, `node:test`) : `normalize`, horloge (pause, +2 min, fin de phase), validation d'étape (bonne, mauvaise, bloquée, type `set`, boss séquentiel, course entre deux coéquipiers), équipes (roster, déplacement, verrouillage), déblocages (dont la remise auto à +120 s), filtre de sortie, validation de la sortie JSON, rendu de tableau (bornes, filtres invalides), assemblage du prompt (le savoir verrouillé est absent, l'ordre préserve le préfixe de cache), limites de débit.
-- **API** avec store mémoire et LLM factice : parcours complets joueur et animateur, gel du classement, chaos, isolation entre équipes.
+- **API** avec store mémoire et LLM factice : parcours complets joueur et animateur, gel du classement, isolation entre équipes.
 - **Adaptateur DeepSeek** : `fetch` injecté ; corps de requête attendu, délai dépassé, 429, 5xx, JSON invalide.
 - **Contenu** : `shipped-content` vérifie que `07.json` passe le validateur.
 - **Simulation** : `scripts/gameday-simulate.mjs` joue 4 équipes contre une URL (locale ou deploy preview), en LLM factice par défaut.
@@ -318,7 +316,7 @@ Il reste **8 jours** avant le 22 décembre. Le plan est donc découpé en un **M
 | **1. Contenu** | 14–15 déc. | `gameday-data/` (07.json, 7 fiches d'agents), validateur, 404 `netlify.toml`, registre | `pnpm gameday:validate` vert ; test du 404 |
 | **2. Moteur pur** | 15–16 déc. | `normalize`, horloge, étapes et score, équipes, déblocages, classement, filtre de sortie, rendu de tableau | tests unitaires TDD |
 | **3. API, stockage, LLM** | 16–17 déc. | `api.mjs`, store mémoire étendu, wrapper Edge, auth animateur, limites de débit, `prompts.mjs`, `llm.mjs` (DeepSeek + fake) | tests API ; première passe de `gameday-rehearse` |
-| **4. Écran d'équipe** | 17–18 déc. | desktop d'abord, mobile ensuite ; chat, étapes, blocage 15 s, « Qui es-tu ? », états muet et « écrit… » | parcours manuel dans un Meet de test |
+| **4. Écran d'équipe** | 17–18 déc. | desktop d'abord, mobile ensuite ; chat, étapes, blocage 15 s, « Qui es-tu ? », état « écrit… » | parcours manuel dans un Meet de test |
 | **5. Dashboards** | 18–19 déc. | animateur (phases, équipes, classement, actions principales) et écran public | partage d'écran Meet testé |
 | **6. Répétition générale** | **20 déc.** | partie complète dans un vrai Meet avec salles de sous-groupes, déploiement de production prêt | relevé `usage` et latence ; liste de correctifs |
 | **7. Correctifs et docs** | 21 déc. | correctifs de la répétition, réglage des prompts, runbook `docs/gameday.md`, mise à jour de `CLAUDE.md` et `docs/architecture.md` | liste de correctifs traitée |
@@ -326,7 +324,7 @@ Il reste **8 jours** avant le 22 décembre. Le plan est donc découpé en un **M
 
 **MVP (indispensable le 22)** : phases et horloge, équipes avec ajustement, chat avec les 7 agents, tableaux de Paul, étapes et validation, savoir gradué, limites de débit, classement et gel, « Le mot des animateurs » sur l'écran d'équipe et l'écran public, actions animateur Lancer / Pause / +2 min / Geler / Donner le code.
 
-**Compléments (si le temps le permet, sinon après le 22)** : option chaos, « À aider » calculé et coup de pouce en un clic (l'animateur peut aider oralement dans Meet), fil « En direct », messages par agent, export, script de simulation, onglets mobile soignés.
+**Compléments (si le temps le permet, sinon après le 22)** : « À aider » calculé et coup de pouce en un clic (l'animateur peut aider oralement dans Meet), fil « En direct », messages par agent, export, script de simulation, onglets mobile soignés.
 
 L'écriture des prompts d'agents et leur réglage (lots 3 et 6) reste le poste le plus incertain. Le contenu du lot 1 peut avancer en parallèle du code si un organisateur rédige les fiches d'agents.
 
@@ -352,3 +350,4 @@ Toutes les questions sont tranchées. Michael a répondu les 13 et 14 décembre 
 | Q14 | Réflexion du modèle | tranchée au spike du lot 0 entre `reasoning_effort: "low"` et réflexion désactivée, sur la latence et la qualité | proposition retenue |
 | Q15 | Périmètre et répétition | MVP et compléments du § 11 ; **répétition générale le 20 décembre** | Michael + proposition |
 | Q16 | Inspirations | **l'Afrique** dans l'univers, les données et les personnages (§ 7) | Michael |
+| Q17 | Option chaos (agent muet 3 min) | **supprimée** : avec des équipes à leur rythme et un classement gelé, elle frustrait sans relancer la partie | Michael |

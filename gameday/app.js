@@ -315,7 +315,6 @@ function agentLabel(a, info) {
     const from = phaseOf(info?.availableFrom);
     return from ? `Arrive : ${from.label.split(" : ")[0]}` : "Pas encore là";
   }
-  if (a.mutedUntil && a.mutedUntil > now) return `Muet encore ${Math.ceil((a.mutedUntil - now) / 1000)} s`;
   if (a.typing) return "écrit…";
   return a.introduced ? (a.role ?? info?.mood ?? "") : "? Demandez-lui qui il est";
 }
@@ -347,7 +346,6 @@ function renderAgents() {
           h("span", { class: "gd-agent__sub" }, agentLabel(a, info)),
         );
       }
-      const muted = a.mutedUntil && a.mutedUntil > Date.now();
       const count = unread.get(a.id) ?? 0;
       const since = arrivedAt.has(a.id) ? Date.now() - arrivedAt.get(a.id) : Infinity;
       const fresh = arrivedAt.has(a.id) && a.id !== selected && !conversations.get(a.id)?.size;
@@ -375,7 +373,7 @@ function renderAgents() {
           count && a.id !== selected ? h("span", { class: "gd-badge", "aria-label": `${count} nouveaux` }, String(count)) : null,
           fresh ? h("span", { class: "gd-new" }, "Nouveau") : null,
         ),
-        h("span", { class: "gd-agent__sub" }, muted ? `🔇 ${agentLabel(a, info)}` : agentLabel(a, info)),
+        h("span", { class: "gd-agent__sub" }, agentLabel(a, info)),
       );
     }),
   );
@@ -422,8 +420,7 @@ function renderCompose() {
   ui.chatTitle.textContent = a ? a.name : "Agents";
   ui.chatSub.textContent = a ? agentLabel(a, agentInfo(selected)) : "";
   ui.typing.textContent = a?.typing ? `${a.name} écrit…` : "";
-  const muted = a?.mutedUntil && a.mutedUntil > Date.now();
-  const open = ts.state.status === "running" && a?.available && !muted;
+  const open = ts.state.status === "running" && a?.available;
   const waitMs = sendBlockedUntil - Date.now();
   ui.send.disabled = !open || sending || waitMs > 0;
   ui.input.disabled = !open;
@@ -710,7 +707,7 @@ setInterval(() => {
   if (!ts || !ui) return;
   renderClock();
   const now = Date.now();
-  if (ts.steps.some((s) => s.lockedUntil > now - 1000) || sendBlockedUntil > now - 1000 || ts.agents.some((a) => a.mutedUntil)) {
+  if (ts.steps.some((s) => s.lockedUntil > now - 1000) || sendBlockedUntil > now - 1000) {
     renderCompose();
     renderSteps();
     renderAgents();

@@ -45,9 +45,9 @@ test("host actions validate their input", async () => {
   assert.equal((await host("extend", { deltaSec: 300 })).body.error, "invalid_delta");
   assert.equal((await host("note", { text: "x".repeat(201) })).body.error, "invalid_note");
   assert.equal((await host("note", { text: " Plus que 5 min " })).body.hostNote, "Plus que 5 min");
-  assert.equal((await host("mute", { teamId: "a", agent: "zz" })).body.error, "unknown_agent");
   assert.equal((await host("hint", { teamId: "zz", stepId: "c1.5" })).body.error, "unknown_team");
   assert.equal((await host("dance")).body.error, "invalid_action");
+  assert.equal((await host("mute", { teamId: "a", agent: "paul" })).body.error, "invalid_action");
 });
 
 test("frozen board hides live ranks from teams and the screen, not the host", async () => {
@@ -108,8 +108,8 @@ test("help list flags teams still without an unlock during its phase", async () 
   assert.deepEqual((await call("GET", "host-state", undefined, "secret")).body.toHelp, []);
 });
 
-test("unlock, hint and mute act on one team", async () => {
-  const { call, host, join, teamState, clock, withTeams } = setup();
+test("unlock and hint act on one team", async () => {
+  const { call, host, join, teamState, withTeams } = setup();
   await withTeams();
   const mike = await join("Mike");
   const sam = await join("Sam");
@@ -122,10 +122,6 @@ test("unlock, hint and mute act on one team", async () => {
   const s = await teamState(mike.pid);
   assert.deepEqual(s.messages.map((m) => [m.kind, m.agent, m.by, m.text]), [["hint", "paul", "Animateurs", "Demandez à M. Okafor."]]);
   assert.deepEqual((await teamState(sam.pid)).messages, []);
-  await host("mute", { teamId: "a", agent: "paul" });
-  assert.equal((await teamState(mike.pid)).agents[0].mutedUntil, clock.t + 180000);
-  clock.advance(180000);
-  assert.equal((await teamState(mike.pid)).agents[0].mutedUntil, null);
 });
 
 test("export has scores and counts but no first names", async () => {

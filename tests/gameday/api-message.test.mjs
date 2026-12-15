@@ -137,15 +137,13 @@ test("a table request renders server rows, capped at 15", async () => {
   assert.equal(r.body.message.table.columns.length, 4);
 });
 
-test("muted agent and unavailable agent are refused", async () => {
-  const { send, mike, host, call } = await play();
+test("unavailable and unknown agents are refused", async () => {
+  const { mike, call } = await play();
   assert.deepEqual(await call("POST", "message", { pid: mike.pid, agent: "nova", text: "Nova ?" }), {
     status: 403,
     body: { error: "agent_unavailable" },
   });
   assert.deepEqual(await call("POST", "message", { pid: mike.pid, agent: "zz", text: "?" }), { status: 404, body: { error: "unknown_agent" } });
-  await host("mute", { teamId: "a", agent: "paul" });
-  assert.deepEqual(await send(mike.pid, "Paul ?"), { status: 423, body: { error: "agent_muted" } });
 });
 
 test("text is required and capped at 400 characters", async () => {
