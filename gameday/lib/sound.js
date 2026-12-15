@@ -99,29 +99,39 @@ export function setMuted(value) {
   }
 }
 
+const toggles = new Set(); // every sound button on the page, kept in sync
+
+function syncToggle(btn) {
+  const label = muted ? "Activer les sons" : "Couper les sons";
+  btn.replaceChildren(muted ? "🔇" : "🔊");
+  if (btn.dataset.labelled) {
+    const span = btn.ownerDocument.createElement("span");
+    span.textContent = muted ? "Sons coupés" : "Sons activés";
+    btn.append(span);
+  }
+  btn.setAttribute("aria-label", label);
+  btn.setAttribute("aria-pressed", String(!muted));
+  btn.title = label;
+}
+
 /**
- * A small fixed 🔊/🔇 button in the bottom-right corner. Styled inline with
- * the design tokens, so it needs no stylesheet change.
- * @param {Document} doc
+ * A 🔊/🔇 button styled like the theme toggle (round icon in the top bar,
+ * `labelled` with words in the phone menu). Every button on the page
+ * follows the same setting.
+ * @param {{ labelled?: boolean, doc?: Document }} options
  */
-export function soundToggle(doc = globalThis.document) {
+export function soundToggle({ labelled = false, doc = globalThis.document } = {}) {
   const btn = doc.createElement("button");
   btn.type = "button";
-  btn.className = "gd-sound";
-  btn.style.cssText =
-    "position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;width:40px;height:40px;" +
-    "border-radius:999px;border:1px solid var(--ink-3, #888);background:var(--paper, #fff);font-size:18px;line-height:1;cursor:pointer;opacity:0.85";
-  const render = () => {
-    btn.textContent = muted ? "🔇" : "🔊";
-    btn.setAttribute("aria-label", muted ? "Activer les sons" : "Couper les sons");
-    btn.setAttribute("aria-pressed", String(!muted));
-    btn.title = btn.getAttribute("aria-label");
-  };
+  btn.className = `gd-theme gd-sound${labelled ? " gd-theme--labelled" : ""}`;
+  if (labelled) btn.dataset.labelled = "1";
   btn.addEventListener("click", () => {
     setMuted(!muted);
-    render();
+    for (const t of toggles) if (!t.isConnected) toggles.delete(t);
+    for (const t of toggles) syncToggle(t);
     if (!muted) play("teammate"); // a sample, so the player hears it is on
   });
-  render();
+  toggles.add(btn);
+  syncToggle(btn);
   return btn;
 }

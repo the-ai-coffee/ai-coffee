@@ -42,6 +42,7 @@ test("players off the rosters fill free seats, then open teams with generated na
   const w = await join("Wendy");
   assert.ok(![yan.teamId, "a", "b"].includes(w.teamId));
   const teams = (await call("GET", "game")).body.teams;
+  assert.equal((await call("GET", `team-state?pid=${w.pid}`)).body.team.of, teams.length, "the rank is out of every open team");
   const created = teams.find((t) => t.id === yan.teamId);
   assert.match(created.name, /^Les \S+ \S+$/);
   assert.equal(new Set(teams.map((t) => t.name)).size, teams.length, "names are unique");

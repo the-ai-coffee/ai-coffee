@@ -715,6 +715,8 @@ export function createApi({
           color: team.color,
           score: teamScore(game, records),
           rank: frozen ? null : (board?.find((row) => row.teamId === t)?.rank ?? null),
+          // teams open while players join: the count the rank is out of
+          of: board?.length ?? null,
         },
         me: { prenom: player.prenom },
         state: publicState(state, nowMs),
