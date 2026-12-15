@@ -42,7 +42,6 @@ export const ERRORS = {
   phase_closed: "Le chrono de cette phase est terminé.",
   step_not_visible: "Cette étape n'est pas encore ouverte.",
   agent_unavailable: "Cet agent n'est pas encore là.",
-  agent_muted: "Cet agent est muet pour l'instant.",
   slow_down: "Doucement : un message toutes les 5 secondes.",
   phase_quota: "L'agent fait une pause café jusqu'au prochain challenge.",
   no_next_chapter: "C'est déjà le dernier challenge.",

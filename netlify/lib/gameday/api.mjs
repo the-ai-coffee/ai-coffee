@@ -19,7 +19,6 @@ export const MAX_PLAYERS = 80;
 export const MAX_PRENOM = 30;
 export const MAX_ANSWER = 200;
 export const MAX_NOTE = 200;
-export const MUTE_MS = 180_000;
 export const STUCK_SEC = 360;
 export const EVENTS_ON_SCREEN = 8;
 export const MAX_MESSAGE = 400;
@@ -124,8 +123,6 @@ export function createApi({
     teamSteps: (g, t) => `games/${g}/steps/${t}/`,
     step: (g, t, s) => `games/${g}/steps/${t}/${s}`,
     flags: (g, t) => `games/${g}/flags/${t}`,
-    mutes: (g, t) => `games/${g}/mutes/${t}/`,
-    mute: (g, t, a) => `games/${g}/mutes/${t}/${a}`,
     typings: (g, t) => `games/${g}/typing/${t}/`,
     typing: (g, t, a) => `games/${g}/typing/${t}/${a}`,
     counts: (g, t, phase) => `games/${g}/counts/${t}/${phase}/`,
@@ -532,13 +529,6 @@ export function createApi({
       const message = await writeMessage(g, team.id, { kind: "hint", agent: step.holder, by: "Animateurs", text: step.hint });
       return { message: publicMessage(message) };
     },
-    async mute({ g, game, body }) {
-      const team = await requireTeam(g, body.teamId);
-      if (!game.agents.includes(body.agent)) throw new HttpError(404, "unknown_agent");
-      const until = now() + MUTE_MS;
-      await store.setJSON(k.mute(g, team.id, body.agent), { until });
-      return { teamId: team.id, agent: body.agent, until };
-    },
     async reset({ g }) {
       const { blobs } = await store.list({ prefix: k.game(g) });
       await Promise.all(blobs.map((b) => store.delete(b.key)));
@@ -582,12 +572,11 @@ export function createApi({
       const player = await requirePlayer(g, url.searchParams.get("pid"));
       const t = player.teamId;
       const nowMs = now();
-      const [team, state, records, flags, mutes, typing, board, msgList] = await Promise.all([
+      const [team, state, records, flags, typing, board, msgList] = await Promise.all([
         requireTeam(g, t),
         readState(g, game),
         readRecords(g, t),
         getJSON(k.flags(g, t)),
-        readAll(k.mutes(g, t)),
         readAll(k.typings(g, t)),
         getJSON(k.board(g)),
         store.list({ prefix: k.teamMsgs(g, t) }),
@@ -609,9 +598,8 @@ export function createApi({
       const agents = game.agents.map(content.agent).filter(Boolean).map((a, i) => {
         const available = view.phase !== null && agentAvailable(game, a, view.phase);
         if (!available) {
-          return { id: `mystery-${i + 1}`, name: null, mystery: true, available: false, availableFrom: a.availableFrom ?? null, introduced: false, mutedUntil: null, typing: false };
+          return { id: `mystery-${i + 1}`, name: null, mystery: true, available: false, availableFrom: a.availableFrom ?? null, introduced: false, typing: false };
         }
-        const mutedUntil = untilOf(mutes, a.id);
         const entry = {
           id: a.id,
           name: a.name,
@@ -619,7 +607,6 @@ export function createApi({
           mood: a.mood,
           available: true,
           introduced: introduced.includes(a.id),
-          mutedUntil: mutedUntil > nowMs ? mutedUntil : null,
           typing: untilOf(typing, a.id) > nowMs,
         };
         if (entry.introduced) entry.role = a.role;
@@ -782,8 +769,7 @@ export function createApi({
       // the team's own position: chapter, its clock for timed unlocks, its quota
       const view = teamView(game, state, await getJSON(k.flags(g, t)));
       if (!agentAvailable(game, agent, view.phase)) throw new HttpError(403, "agent_unavailable");
-      const [mute, quota] = await Promise.all([getJSON(k.mute(g, t, agent.id)), store.list({ prefix: k.counts(g, t, view.phase) })]);
-      if ((mute?.until ?? 0) > nowMs) throw new HttpError(423, "agent_muted");
+      const quota = await store.list({ prefix: k.counts(g, t, view.phase) });
       if (quota.blobs.length >= PHASE_QUOTA) throw new HttpError(429, "phase_quota");
 
       // Rate limit: one message per player every 5 s, with a conditional
