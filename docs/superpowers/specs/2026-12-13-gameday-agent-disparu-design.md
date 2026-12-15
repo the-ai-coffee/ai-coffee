@@ -236,7 +236,7 @@ Vanilla JS en modules ES, sans build, comme `quiz/`.
 - `gameday/host/` — dashboard animateur (maquette « Dashboard animateur »), avec en plus le panneau de gestion des équipes.
 - `gameday/screen/` — écran public partagé dans Meet : classement, chrono, « Le mot des animateurs », « En direct ». Ni frise, ni étapes cochées.
 - `gameday/lib/` — `normalize.js`, `clock.js` (compte à rebours), `chat.js` (rendu des bulles et tableaux par `textContent` et éléments DOM, **jamais `innerHTML`** avec du texte joueur ou LLM), `api.js`.
-- **Charte** : thème sombre « console d'enquête » par défaut (fond quasi noir à grille cyan, ambre pour l'équipe et les actions, cyan pour les agents, Space Grotesk pour les titres, JetBrains Mono pour les données, Geist pour le texte), avec un bouton « Thème clair » sur chaque écran qui rétablit le thème clair de `DESIGN.md` (crème, encre, accent rouille). Choix gardé par navigateur. Exception documentée dans `DESIGN.md`. Couleurs d'équipe et d'agent restent des noms de tokens, remappées par thème (`--gd-c-*`) pour garder le contraste AA sur les deux fonds.
+- **Charte** : thème sombre « console d'enquête » par défaut (fond quasi noir à grille cyan, ambre pour l'équipe et les actions, cyan pour les agents, Space Grotesk pour les titres, JetBrains Mono pour les données, Geist pour le texte), avec un bouton « Thème clair » sur chaque écran qui passe à la même console en version claire (fond gris clair à grille teal, ambre brûlé, teal foncé). Choix gardé par navigateur. Exception documentée dans `DESIGN.md`. Couleurs d'équipe et d'agent restent des noms de tokens, remappées par thème (`--gd-c-*`) pour garder le contraste AA sur les deux fonds.
 - Accessibilité : cibles d'au moins 44 px, `aria-live="polite"` sur le fil du chat, labels réels, contraste AA.
 - **Polling** : on généralise `quiz/lib/pacing.js` pour qu'il accepte une table de cadences. Équipe : 2 s pendant qu'un agent « écrit », 3 s sinon. Écran public : 4 s. Animateur : 2 s. Pause si l'onglet est caché, **sauf pour l'écran public**, que Meet peut garder en arrière-plan pendant le partage ; coupure d'inactivité 15 min sauf pour l'écran public.
 
@@ -306,7 +306,7 @@ Michael demande que l'Afrique figure dans les inspirations. Lecture retenue : l'
 | `tests/helpers/memory-store.mjs` | étendu (CAS, ETag) |
 | `scripts/quiz-validate.mjs`, `quiz-simulate.mjs` | modèles des scripts `gameday-*` |
 | `docs/quiz.md` | modèle du runbook `docs/gameday.md` |
-| `design/tokens.css` + `DESIGN.md` | thème clair de la charte, utilisé par le bouton « Thème clair » ; le thème sombre par défaut vit dans `gameday/gameday.css` (`--gd-*`) ; aucun token redéclaré |
+| `design/tokens.css` + `DESIGN.md` | polices et tokens de base ; les deux palettes du GameDay (sombre par défaut, claire) vivent dans `gameday/gameday.css` (`--gd-*`) ; aucun token redéclaré |
 
 ## 11. Plan de développement (8 jours)
 
@@ -343,7 +343,7 @@ Toutes les questions sont tranchées. Michael a répondu les 13 et 14 décembre 
 | Q5 | Conditions pour faire parler un agent | le serveur contrôle les codes (Paul, Nova niveau 3) ; le modèle juge le reste (flatter Robusta, demande formelle à M. Okafor) | proposition retenue |
 | Q6 | Boss final | niveaux **séquentiels** | proposition retenue |
 | Q7 | Vote du public | **hors application** (sondage Meet ou main levée) | proposition retenue |
-| Q8 | Charte visuelle | **thème sombre « console d'enquête »** par défaut, bascule vers le thème clair de `DESIGN.md` sur chaque écran (révisé le 15/12 après validation des maquettes) | Michael |
+| Q8 | Charte visuelle | **thème sombre « console d'enquête »** par défaut, bascule vers la même console en version claire sur chaque écran (révisé le 15/12 après validation des maquettes) | Michael |
 | Q9 | Compte DeepSeek | **compte existant** de Michael ; il ajoute `DEEPSEEK_API_KEY` dans Netlify ; un solde de 10 $ suffit | Michael |
 | Q10 | Après la partie | export des agrégats, puis conversations effacées au `reset` ; roster saisi dans le dashboard, jamais commité | proposition retenue |
 | Q11 | Réutilisation | moteur réutilisable, améliorable après l'événement | Michael |
