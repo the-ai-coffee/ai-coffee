@@ -364,14 +364,7 @@ function renderPacedBoard() {
       h(
         "td",
         { class: "gd-controls" },
-        h(
-          "div",
-          { class: "gd-row-actions" },
-          Object.entries(data.unlockDefs)
-            .filter(([id, u]) => u.code && !unlocked.includes(id))
-            .map(([id, u]) => h("button", { class: "gd-btn gd-btn--small", onclick: () => act("unlock", { teamId: row.teamId, unlockId: id }) }, `Donner le code ${u.code}`)),
-          open ? h("button", { class: "gd-btn gd-btn--small", onclick: () => act("hint", { teamId: row.teamId, stepId: open.id }) }, `Coup de pouce ${open.id}`) : null,
-        ),
+        teamActions(row, unlocked, open),
       ),
     );
   });
@@ -387,6 +380,36 @@ function renderPacedBoard() {
     ),
   );
   replace(ui.board, h("h2", {}, st.frozen ? "Classement live (gelé pour les joueurs)" : "Classement live"), h("table", { class: "gd-table" }, h("thead", {}, head), h("tbody", {}, rows)), answers);
+}
+
+// Per-team actions (give a code, a hint) folded behind a « ⋯ » button, so
+// the board stays readable. The open menu survives the board's rebuilds.
+let actionsOpen = null; // team id whose menu is open
+function teamActions(row, unlocked, open) {
+  const items = [
+    ...Object.entries(data.unlockDefs)
+      .filter(([id, u]) => u.code && !unlocked.includes(id))
+      .map(([id, u]) => ["unlock", { teamId: row.teamId, unlockId: id }, `Donner le code ${u.code}`]),
+    ...(open ? [["hint", { teamId: row.teamId, stepId: open.id }, `Coup de pouce ${open.id}`]] : []),
+  ];
+  if (!items.length) return h("span", { class: "gd-small" }, "–");
+  const menu = h(
+    "details",
+    { class: "gd-actions", open: actionsOpen === row.teamId },
+    h("summary", { class: "gd-btn gd-btn--small", "aria-label": `Actions pour ${row.name}`, title: "Actions", style: "list-style:none;cursor:pointer" }, "⋯"),
+    h(
+      "div",
+      { class: "gd-row-actions", style: "margin-top:0.4rem;flex-direction:column;align-items:stretch" },
+      items.map(([action, extra, label]) =>
+        h("button", { class: "gd-btn gd-btn--small", type: "button", onclick: () => ((actionsOpen = null), act(action, extra)) }, label),
+      ),
+    ),
+  );
+  menu.addEventListener("toggle", () => {
+    if (menu.open) actionsOpen = row.teamId;
+    else if (actionsOpen === row.teamId) actionsOpen = null;
+  });
+  return menu;
 }
 
 function renderBoard() {
@@ -430,14 +453,7 @@ function renderBoard() {
       h(
         "td",
         { class: "gd-controls" },
-        h(
-          "div",
-          { class: "gd-row-actions" },
-          Object.entries(data.unlockDefs)
-            .filter(([id, u]) => u.code && !unlocked.includes(id))
-            .map(([id, u]) => h("button", { class: "gd-btn gd-btn--small", onclick: () => act("unlock", { teamId: row.teamId, unlockId: id }) }, `Donner le code ${u.code}`)),
-          open ? h("button", { class: "gd-btn gd-btn--small", onclick: () => act("hint", { teamId: row.teamId, stepId: open.id }) }, `Coup de pouce ${open.id}`) : null,
-        ),
+        teamActions(row, unlocked, open),
       ),
     );
   });
