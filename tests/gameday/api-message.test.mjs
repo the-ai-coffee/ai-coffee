@@ -177,7 +177,7 @@ test("cost adds up the usage of each call", async () => {
   await env.host("start_phase", { phase: "c1" });
   await env.call("POST", "message", { pid, agent: "paul", text: "?" });
   const cost = (await env.call("GET", "host-state", undefined, "secret")).body.cost;
-  assert.deepEqual({ ...cost, usd: Math.round(cost.usd * 1000) / 1000 }, { calls: 1, hitTokens: 1_000_000, missTokens: 0, outputTokens: 1_000_000, usd: 2.002 });
+  assert.deepEqual({ ...cost, usd: Math.round(cost.usd * 1000) / 1000 }, { calls: 1, hitTokens: 1_000_000, missTokens: 0, outputTokens: 1_000_000, usd: 0.603 }); // deepseek-flash, off-peak
 });
 
 test("without an LLM the route answers 503", async () => {

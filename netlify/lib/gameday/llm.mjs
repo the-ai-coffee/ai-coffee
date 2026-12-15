@@ -6,9 +6,18 @@
 
 export const DEEPSEEK_URL = "https://api.deepseek.com/chat/completions";
 
+// `deepseek-flash` is DeepSeek's current Flash model name (served by
+// DeepSeek-V4.1-Flash-1214 since December 2026); GAMEDAY_MODEL overrides it.
+export const DEFAULT_MODEL = "deepseek-flash";
+
 // USD per million tokens, off-peak (the 22 December game runs off-peak);
 // peak hours cost twice as much. Used only for the host's cost estimate.
-export const PRICE_PER_M = { hit: 0.022, miss: 0.66, out: 1.98 };
+// Source: https://api-docs.deepseek.com/quick_start/pricing (December 2026).
+export const PRICES_PER_M = Object.freeze({
+  "deepseek-flash": Object.freeze({ hit: 0.003, miss: 0.15, out: 0.6 }),
+  "deepseek-v4-pro": Object.freeze({ hit: 0.022, miss: 0.66, out: 1.98 }),
+});
+export const PRICE_PER_M = PRICES_PER_M[DEFAULT_MODEL];
 
 export class LlmError extends Error {
   /** @param {string} code timeout | network | empty | not_configured | http_<status> */
@@ -21,13 +30,19 @@ export class LlmError extends Error {
 
 const retryable = (code) => code === "timeout" || code === "network" || code === "http_429" || /^http_5\d\d$/.test(code);
 
-/** Estimated cost in USD of one call's usage. */
-export const usageUsd = ({ hit = 0, miss = 0, out = 0 }) => (hit * PRICE_PER_M.hit + miss * PRICE_PER_M.miss + out * PRICE_PER_M.out) / 1e6;
+/**
+ * Estimated cost in USD of one call's usage. An unknown model is priced like
+ * the dearest known one, so the estimate never under-reports.
+ */
+export function usageUsd({ hit = 0, miss = 0, out = 0 }, model = DEFAULT_MODEL) {
+  const p = PRICES_PER_M[model] ?? PRICES_PER_M["deepseek-v4-pro"];
+  return (hit * p.hit + miss * p.miss + out * p.out) / 1e6;
+}
 
 export function createDeepSeek({
   apiKey,
   fetch: fetchImpl = globalThis.fetch,
-  model = "deepseek-v4-pro",
+  model = DEFAULT_MODEL,
   reasoning = "low",
   timeoutMs = 15000,
   minAttemptMs = 3000,
@@ -78,6 +93,7 @@ export function createDeepSeek({
   }
 
   return {
+    model,
     /**
      * `budgetMs` caps the whole call, retry included: the route must answer
      * before Netlify's 40 s header limit, whatever DeepSeek does.

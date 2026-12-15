@@ -30,7 +30,7 @@ test("sends the DeepSeek body and returns text and usage", async () => {
   assert.equal(calls[0].init.method, "POST");
   assert.equal(calls[0].init.headers.authorization, "Bearer k");
   const body = calls[0].body;
-  assert.equal(body.model, "deepseek-v4-pro");
+  assert.equal(body.model, "deepseek-flash");
   assert.deepEqual(body.response_format, { type: "json_object" });
   assert.equal(body.reasoning_effort, "low");
   assert.equal(body.thinking, undefined);
@@ -117,4 +117,24 @@ test("an exhausted budget fails without calling", async () => {
   const { calls, fetch } = recorder([ok("{}")]);
   await assert.rejects(createDeepSeek({ apiKey: "k", fetch }).complete({ ...input, budgetMs: 0 }), (e) => e.code === "timeout");
   assert.equal(calls.length, 0);
+});
+
+test("prices the cost estimate per model, the unknown ones at the dearest rate", async () => {
+  const { usageUsd } = await import("../../netlify/lib/gameday/llm.mjs");
+  const usage = { hit: 1e6, miss: 1e6, out: 1e6 };
+  assert.ok(Math.abs(usageUsd(usage) - 0.753) < 1e-9);
+  assert.ok(Math.abs(usageUsd(usage, "deepseek-v4-pro") - 2.662) < 1e-9);
+  assert.equal(usageUsd(usage, "mystery-model"), usageUsd(usage, "deepseek-v4-pro"));
+});
+
+test("uses the model it is given", async () => {
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }], usage: {} }));
+  };
+  const llm = createDeepSeek({ apiKey: "k", fetch, model: "deepseek-v4-pro" });
+  assert.equal(llm.model, "deepseek-v4-pro");
+  await llm.complete({ system: "s", messages: [], maxTokens: 10, userId: "u" });
+  assert.equal(calls[0].model, "deepseek-v4-pro");
 });

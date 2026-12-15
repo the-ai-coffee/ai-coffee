@@ -24,6 +24,7 @@ La clé animateur passe une seule fois dans le fragment `#key=…` (jamais envoy
    |---|---|
    | `GAMEDAY_HOST_KEY` | longue chaîne aléatoire (`openssl rand -hex 24`) |
    | `DEEPSEEK_API_KEY` | clé du compte DeepSeek (solde prépayé = plafond de dépense) |
+   | `GAMEDAY_MODEL` | laisser vide pour `deepseek-flash` (défaut, ~4× moins cher) ; `deepseek-v4-pro` si les agents manquent de finesse |
    | `GAMEDAY_REASONING` | `low` (défaut) ou `none` si la latence mesurée est trop forte |
    | `GAMEDAY_LLM` | laisser vide en production ; `fake` pour jouer sans IA (aperçus, tests) |
 

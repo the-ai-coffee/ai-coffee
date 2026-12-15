@@ -341,7 +341,7 @@ export function createApi({
         hitTokens: c.hitTokens + usage.hit,
         missTokens: c.missTokens + usage.miss,
         outputTokens: c.outputTokens + usage.out,
-        usd: c.usd + usageUsd(usage),
+        usd: c.usd + usageUsd(usage, llm?.model),
       }),
       EMPTY_COST,
     );

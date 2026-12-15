@@ -1,7 +1,7 @@
 import { getStore } from "@netlify/blobs";
 import { createApi } from "../lib/gameday/api.mjs";
 import { content } from "../lib/gameday/content.mjs";
-import { createDeepSeek, createFakeLlm } from "../lib/gameday/llm.mjs";
+import { DEFAULT_MODEL, createDeepSeek, createFakeLlm } from "../lib/gameday/llm.mjs";
 
 // Thin Netlify wiring: everything testable lives in netlify/lib/gameday/.
 // Edge, like the quiz, for the larger free quota. Env is read only through
@@ -16,6 +16,7 @@ export default async (req) => {
       ? createFakeLlm(fakeReply)
       : createDeepSeek({
           apiKey: Netlify.env.get("DEEPSEEK_API_KEY")?.trim(),
+          model: Netlify.env.get("GAMEDAY_MODEL")?.trim() || DEFAULT_MODEL,
           reasoning: Netlify.env.get("GAMEDAY_REASONING") === "none" ? "none" : "low",
         });
   const api = createApi({
