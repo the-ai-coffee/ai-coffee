@@ -3,6 +3,7 @@
 // `pnpm gameday:validate` and in the test suite on every shipped game.
 
 import { normalizeAnswer } from "../../../gameday/lib/normalize.js";
+import { NAME_ADJECTIVES, NAME_NOUNS } from "./teams.mjs";
 import { MAX_COLS, MAX_ROWS } from "./tables.mjs";
 
 const MIN_LEAK_LEN = 3; // same threshold as the runtime leak filter
@@ -106,6 +107,17 @@ export function validateGame(game, agents) {
       }
     }
   });
+
+  // automatic teams: a sane size, and no generated name gives an answer away
+  if (game.teamSize !== undefined && !(Number.isInteger(game.teamSize) && game.teamSize >= 1 && game.teamSize <= 10)) {
+    err("Jeu : teamSize doit être un entier entre 1 et 10");
+  }
+  const generated = NAME_NOUNS.flatMap((n) => NAME_ADJECTIVES.map((a) => normalizeAnswer(`Les ${n} ${a}`)));
+  for (const st of steps) {
+    if (!Array.isArray(st.accept)) continue;
+    const hit = st.accept.map(normalizeAnswer).find((a) => a.length >= 3 && generated.some((name) => name.includes(a)));
+    if (hit) err(`Noms d'équipe générés : l'un d'eux contient la réponse de ${st.id} (${hit})`);
+  }
 
   // points
   if (!game.points || !Number.isInteger(game.points.total) || typeof game.points.perPhase !== "object") {

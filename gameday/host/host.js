@@ -70,6 +70,9 @@ const DONE = {
   teams_setup: "Équipes créées et joueurs répartis",
   lock_teams: "Verrouillage mis à jour",
   move_player: "Joueur déplacé",
+  rename_player: "Joueur renommé",
+  remove_player: "Joueur retiré de la partie",
+  rebalance: "Joueurs répartis à nouveau",
   auto_advance: "Enchaînement automatique mis à jour",
   reset: "Partie réinitialisée",
 };
@@ -428,7 +431,7 @@ function renderTeams() {
       h("div", { class: "gd-row-actions" }, name, color),
       roster,
       t?.players.length
-        ? h("ul", { class: "gd-feed", style: "margin-top:0.4rem" }, t.players.map((p) => h("li", { class: "gd-row-actions", style: "align-items:center" }, h("span", { style: "min-width:6rem" }, p.prenom), moveSelect(p, t.id))))
+        ? h("ul", { class: "gd-feed", style: "margin-top:0.4rem" }, t.players.map((p) => playerRow(p, t.id)))
         : null,
       h(
         "div",
@@ -485,9 +488,29 @@ function renderTeams() {
       "div",
       { class: "gd-panel__head" },
       h("h2", {}, `Équipes (${data.teams.length})`),
-      h("button", { class: "gd-btn gd-btn--small", type: "button", onclick: () => act("lock_teams", { locked: !data.state.teamsLocked }) }, data.state.teamsLocked ? "🔒 Déverrouiller" : "Verrouiller"),
+      h(
+        "div",
+        { class: "gd-row-actions" },
+        h(
+          "button",
+          {
+            class: "gd-btn gd-btn--small",
+            type: "button",
+            disabled: data.state.teamsLocked,
+            title: data.state.teamsLocked ? "Déverrouillez les équipes pour répartir à nouveau" : "Répartir tous les joueurs à nouveau, équitablement",
+            onclick: () => confirm("Répartir à nouveau tous les joueurs ? Les inscrits restent dans leur équipe prévue.") && act("rebalance").then(() => (teamsSig = "")),
+          },
+          "⚖ Rééquilibrer",
+        ),
+        h("button", { class: "gd-btn gd-btn--small", type: "button", onclick: () => act("lock_teams", { locked: !data.state.teamsLocked }) }, data.state.teamsLocked ? "🔒 Déverrouiller" : "Verrouiller"),
+      ),
     ),
-    h("p", { class: "gd-small", style: "margin:0 0 0.5rem" }, data.state.teamsLocked ? "Équipes verrouillées : « Modifier » une équipe pour déplacer un joueur." : "Équipes ouvertes : les joueurs choisissent la leur. Les prénoms en pointillés sont prévus mais pas encore connectés."),
+    h(
+      "p",
+      { class: "gd-small", style: "margin:0 0 0.5rem" },
+      `Les joueurs sont placés automatiquement (${data.teamSize ?? 2} par équipe ; une équipe au nom généré s'ouvre quand toutes sont pleines). « Modifier » une équipe pour renommer, déplacer ou retirer un joueur.`,
+      data.state.teamsLocked ? " Équipes verrouillées : « Rééquilibrer » est désactivé." : " Les prénoms en pointillés sont prévus mais pas encore connectés.",
+    ),
     data.unassigned.length ? h("p", { class: "gd-help" }, `Sans équipe : ${data.unassigned.map((p) => p.prenom).join(", ")}`) : null,
     h("ul", { class: "gd-teamrows" }, data.teams.map(teamRow)),
     h("div", { class: "gd-row-actions", style: "margin-top:0.5rem" }, addBtn),
@@ -539,6 +562,22 @@ function quickSetup() {
     h("div", { class: "gd-row-actions", style: "margin-top:0.5rem" }, count, go),
     preview,
   );
+}
+
+// One player in a team editor: move, rename, remove.
+function playerRow(p, teamId) {
+  const rename = h("button", { class: "gd-btn gd-btn--small", type: "button", "aria-label": `Renommer ${p.prenom}` }, "Renommer");
+  rename.addEventListener("click", () => {
+    const prenom = prompt(`Nouveau prénom pour ${p.prenom} :`, p.prenom);
+    if (prenom === null || !prenom.trim() || prenom.trim() === p.prenom) return;
+    act("rename_player", { pid: p.pid, prenom: prenom.trim() }).then(() => (teamsSig = ""));
+  });
+  const remove = h("button", { class: "gd-btn gd-btn--small", type: "button", "aria-label": `Retirer ${p.prenom}` }, "Retirer");
+  remove.addEventListener("click", () => {
+    if (!confirm(`Retirer ${p.prenom} de la partie ? Son écran revient à l'accueil.`)) return;
+    act("remove_player", { pid: p.pid }).then(() => (teamsSig = ""));
+  });
+  return h("li", { class: "gd-row-actions", style: "align-items:center" }, h("span", { style: "min-width:6rem" }, p.prenom), moveSelect(p, teamId), rename, remove);
 }
 
 function moveSelect(player, current) {

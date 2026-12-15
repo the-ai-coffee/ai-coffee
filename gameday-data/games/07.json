@@ -79,6 +79,7 @@
     "robusta",
     "nova"
   ],
+  "teamSize": 2,
   "teamPresets": [
     {
       "id": "torrefacteurs",

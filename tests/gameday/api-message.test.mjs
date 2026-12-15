@@ -47,6 +47,14 @@ test("Qui es-tu marks the agent as introduced", async () => {
   assert.equal(paul.role, "Comptable");
 });
 
+test("a typed « Tu es qui ? » reveals the role like the button", async () => {
+  const { send, mike, teamState } = await play();
+  await send(mike.pid, "Salut, tu es qui toi ?");
+  const paul = (await teamState(mike.pid)).agents[0];
+  assert.equal(paul.introduced, true);
+  assert.equal(paul.role, "Comptable");
+});
+
 test("the intro button sends a default question", async () => {
   const { send, mike, teamState } = await play();
   const r = await send(mike.pid, "", { intro: true });
