@@ -21,21 +21,43 @@ test("join picks the roster team and refuses an empty first name", async () => {
   assert.equal(j.prenom, "mike");
   assert.ok(j.pid);
   assert.equal((await join("Léa ")).teamId, "a");
-  assert.equal((await join("Zoé", "b")).teamId, "b");
+  assert.equal((await join("Sam")).teamId, "b");
   assert.deepEqual(await call("POST", "join", { prenom: "  " }), { status: 400, body: { error: "invalid_prenom" } });
   assert.deepEqual(await call("POST", "join", { prenom: 42 }), { status: 400, body: { error: "invalid_prenom" } });
-  assert.deepEqual(await call("POST", "join", { prenom: "Zoé" }), { status: 400, body: { error: "unknown_team" } });
-  assert.deepEqual(await call("POST", "join", { prenom: "Zoé", teamId: "zz" }), { status: 400, body: { error: "unknown_team" } });
 });
 
-test("before the lock a player may pick another team; after it, not against the roster", async () => {
-  const { call, host, join, withTeams } = setup();
+test("a player cannot choose a team: teamId is ignored, the roster wins", async () => {
+  const { join, withTeams } = setup();
   await withTeams();
-  assert.equal((await join("Mike", "b")).teamId, "b");
-  await host("lock_teams");
-  assert.deepEqual(await call("POST", "join", { prenom: "Mike", teamId: "b" }), { status: 409, body: { error: "teams_locked" } });
-  assert.equal((await join("Mike")).teamId, "a");
-  assert.equal((await join("Retardataire", "b")).teamId, "b", "a late comer outside the roster still joins");
+  assert.equal((await join("Mike", "b")).teamId, "a");
+});
+
+test("players off the rosters fill free seats, then open teams with generated names", async () => {
+  const { call, join, withTeams } = setup({ game: { ...game, teamSize: 2 } });
+  await withTeams(); // a: Mike, Léa expected (full); b: Sam expected (one free seat)
+  assert.equal((await join("Zoé")).teamId, "b", "the free seat of b");
+  const yan = await join("Yan");
+  assert.ok(!["a", "b"].includes(yan.teamId), "every seat taken: a new team");
+  assert.equal((await join("Xavier")).teamId, yan.teamId, "the new team's second seat");
+  const w = await join("Wendy");
+  assert.ok(![yan.teamId, "a", "b"].includes(w.teamId));
+  const teams = (await call("GET", "game")).body.teams;
+  assert.equal((await call("GET", `team-state?pid=${w.pid}`)).body.team.of, teams.length, "the rank is out of every open team");
+  const created = teams.find((t) => t.id === yan.teamId);
+  assert.match(created.name, /^Les \S+ \S+$/);
+  assert.equal(new Set(teams.map((t) => t.name)).size, teams.length, "names are unique");
+});
+
+test("a crowd joining at once never overfills a team", async () => {
+  const { call, join } = setup({ game: { ...game, teamSize: 2 } });
+  const names = Array.from({ length: 9 }, (_, i) => `Joueur${i}`);
+  const joined = await Promise.all(names.map((n) => join(n)));
+  const perTeam = new Map();
+  for (const j of joined) perTeam.set(j.teamId, (perTeam.get(j.teamId) ?? 0) + 1);
+  assert.ok([...perTeam.values()].every((n) => n <= 2), JSON.stringify([...perTeam]));
+  assert.equal(perTeam.size, 5);
+  const teams = (await call("GET", "game")).body.teams;
+  assert.deepEqual(new Set(teams.map((t) => t.id)), new Set(perTeam.keys()), "every team was written");
 });
 
 test("team-state without a cursor returns the whole history", async () => {

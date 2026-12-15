@@ -47,6 +47,14 @@ test("Qui es-tu marks the agent as introduced", async () => {
   assert.equal(paul.role, "Comptable");
 });
 
+test("a typed « Tu es qui ? » reveals the role like the button", async () => {
+  const { send, mike, teamState } = await play();
+  await send(mike.pid, "Salut, tu es qui toi ?");
+  const paul = (await teamState(mike.pid)).agents[0];
+  assert.equal(paul.introduced, true);
+  assert.equal(paul.role, "Comptable");
+});
+
 test("the intro button sends a default question", async () => {
   const { send, mike, teamState } = await play();
   const r = await send(mike.pid, "", { intro: true });
@@ -177,7 +185,7 @@ test("cost adds up the usage of each call", async () => {
   await env.host("start_phase", { phase: "c1" });
   await env.call("POST", "message", { pid, agent: "paul", text: "?" });
   const cost = (await env.call("GET", "host-state", undefined, "secret")).body.cost;
-  assert.deepEqual({ ...cost, usd: Math.round(cost.usd * 1000) / 1000 }, { calls: 1, hitTokens: 1_000_000, missTokens: 0, outputTokens: 1_000_000, usd: 2.002 });
+  assert.deepEqual({ ...cost, usd: Math.round(cost.usd * 1000) / 1000 }, { calls: 1, hitTokens: 1_000_000, missTokens: 0, outputTokens: 1_000_000, usd: 0.603 }); // deepseek-flash, off-peak
 });
 
 test("without an LLM the route answers 503", async () => {

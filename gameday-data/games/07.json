@@ -79,6 +79,7 @@
     "robusta",
     "nova"
   ],
+  "teamSize": 2,
   "teamPresets": [
     {
       "id": "torrefacteurs",
@@ -163,7 +164,8 @@
       ],
       "question": "Quel surnom donne-t-on à Sam ?",
       "accept": [
-        "Pinocchio"
+        "Pinocchio",
+        "Pinochio"
       ],
       "hint": "Sam ne le dira pas lui-même. Essayez Marc ou M. Okafor."
     },

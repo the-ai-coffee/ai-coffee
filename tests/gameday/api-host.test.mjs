@@ -31,9 +31,45 @@ test("starting the first phase after the lobby locks the teams", async () => {
   const { call, host, withTeams } = setup();
   await withTeams();
   await host("start_phase", { phase: "lobby" });
-  assert.equal((await call("POST", "join", { prenom: "Mike", teamId: "b" })).status, 200);
+  assert.equal((await host("rebalance")).status, 200);
   await host("start_phase", { phase: "c1" });
-  assert.equal((await call("POST", "join", { prenom: "Mike", teamId: "b" })).body.error, "teams_locked");
+  assert.equal((await call("GET", "host-state", undefined, "secret")).body.state.teamsLocked, true);
+  assert.deepEqual(await host("rebalance"), { status: 409, body: { error: "teams_locked" } });
+  assert.equal((await call("POST", "join", { prenom: "Retardataire" })).status, 200, "late comers still join");
+});
+
+test("the host renames and removes a player; a removed player is sent back to the join form", async () => {
+  const { call, host, join, teamState, withTeams } = setup();
+  await withTeams();
+  const mike = await join("Mike");
+  const r = await host("rename_player", { pid: mike.pid, prenom: "  Michaël " });
+  assert.deepEqual(r.body.player, { pid: mike.pid, prenom: "Michaël", teamId: "a" });
+  assert.equal((await teamState(mike.pid)).me.prenom, "Michaël");
+  assert.equal((await host("rename_player", { pid: mike.pid, prenom: " " })).body.error, "invalid_prenom");
+  assert.equal((await host("rename_player", { pid: "nobody", prenom: "X" })).body.error, "unknown_player");
+  assert.deepEqual((await host("remove_player", { pid: mike.pid })).body, { removed: mike.pid });
+  assert.deepEqual(await call("GET", `team-state?pid=${mike.pid}`), { status: 404, body: { error: "unknown_player" } });
+  const hs = (await call("GET", "host-state", undefined, "secret")).body;
+  assert.equal(hs.teams.find((t) => t.id === "a").players.length, 0);
+});
+
+test("rebalance deals every player out evenly, keeps roster players and drops emptied teams", async () => {
+  const { call, host, join, withTeams } = setup({ rng: () => 0.5 });
+  await withTeams(); // a: Mike, Léa; b: Sam
+  const ids = [];
+  for (const n of ["Mike", "Zoé", "Yan", "Xavier", "Wendy"]) ids.push((await join(n)).pid);
+  // stack everyone in one auto team to unbalance
+  const before = (await call("GET", "host-state", undefined, "secret")).body;
+  const auto = before.teams.find((t) => !t.roster.length);
+  for (const pid of ids.slice(1)) await host("move_player", { pid, teamId: auto.id });
+  const r = await host("rebalance");
+  assert.equal(r.status, 200);
+  const hs = (await call("GET", "host-state", undefined, "secret")).body;
+  const sizes = hs.teams.map((t) => t.players.length).filter((n) => n > 0);
+  assert.equal(sizes.reduce((x, y) => x + y, 0), 5);
+  assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, JSON.stringify(sizes));
+  assert.ok(hs.teams.find((t) => t.id === "a").players.some((p) => p.prenom === "Mike"), "Mike stays in his roster team");
+  assert.ok(hs.teams.every((t) => t.players.length || t.roster.length), "no empty team without a roster is left");
 });
 
 test("host actions validate their input", async () => {

@@ -10,10 +10,11 @@ import { buildBoard } from "./board.mjs";
 import { leakedStep } from "./guard.mjs";
 import { activeUnlocks, agentAvailable, detectUnlockCode, knowledgeFor } from "./knowledge.mjs";
 import { LlmError, usageUsd } from "./llm.mjs";
-import { HISTORY_LIMIT, buildPrompt, parseAgentOutput } from "./prompts.mjs";
+import { HISTORY_LIMIT, asksIntro, buildPrompt, parseAgentOutput } from "./prompts.mjs";
 import { LOCK_MS, checkAnswer, hintCost, playableSteps, teamScore } from "./steps.mjs";
 import { blockDurationSec, blockOf, chapterOpening, freezeDueAt, teamView } from "./stages.mjs";
 import { renderTable } from "./tables.mjs";
+import { chooseTeam, rebalancePlan, teamSizeOf } from "./teams.mjs";
 
 export const MAX_PLAYERS = 80;
 export const MAX_PRENOM = 30;
@@ -31,11 +32,19 @@ export const MAX_TOKENS = 800;
 export const LLM_BUDGET_MS = 28_000;
 // Below this, a re-call after invalid JSON cannot finish: answer with a fallback.
 export const LLM_MIN_CALL_MS = 10_000;
-const INTRO_RE = /qui\s*es[-\s]*tu/i;
 // Messages written this recently are sent again on every poll, so one that
 // lands just after a later one is never skipped by the cursor. Clients
 // de-duplicate by id.
 export const RESEND_MS = 5000;
+// Seats given this recently count as taken even if the player blob is not
+// readable yet, so a crowd joining at once never overfills a team.
+export const ASSIGN_WINDOW_MS = 60_000;
+const ASSIGN_KEEP = 200;
+const JOIN_SETTLE_MS = 5000;
+// A whole room scanning the QR code at once contends on the assign blob:
+// retry with a growing, jittered pause rather than fail the join.
+const ASSIGN_ATTEMPTS = 25;
+const backoff = (attempt) => new Promise((resolve) => setTimeout(resolve, Math.random() * Math.min(250, 20 * attempt)));
 
 // Ids end up in blob keys: never "/" or "..".
 const PID_RE = /^[A-Za-z0-9-]{1,64}$/;
@@ -104,6 +113,7 @@ export function createApi({
   newId = () => crypto.randomUUID(),
   llmClock = () => Date.now(), // real time, even when `now` is a game clock
   llmBudgetMs = LLM_BUDGET_MS,
+  rng = Math.random, // team names and rebalance order
 }) {
   const k = {
     game: (g) => `games/${g}/`,
@@ -130,6 +140,8 @@ export function createApi({
     events: (g) => `games/${g}/events/`,
     event: (g, suffix) => `games/${g}/events/${suffix}`,
     board: (g) => `games/${g}/board`,
+    // seat assignment: its conditional write serialises joins and rebalances
+    assign: (g) => `games/${g}/assign`,
     cost: (g) => `games/${g}/cost`,
   };
 
@@ -278,6 +290,38 @@ export function createApi({
     return rows.map((r) => r.value).sort((a, b) => a.name.localeCompare(b.name, "fr"));
   }
 
+  /**
+   * Gives a joining player a seat (see chooseTeam) and returns its team id.
+   * The decision is written to the assign blob with a conditional write
+   * before anything else, so concurrent joins see each other's seats; a
+   * team created for the seat is written by whoever lands in it first.
+   */
+  async function assignSeat(g, game, pid, prenom) {
+    const size = teamSizeOf(game);
+    for (let attempt = 0; attempt < ASSIGN_ATTEMPTS; attempt++) {
+      if (attempt > 0) await backoff(attempt);
+      const [cur, teams, players] = await Promise.all([
+        store.getWithMetadata(k.assign(g), { type: "json" }),
+        readTeams(g),
+        readAll(k.players(g)),
+      ]);
+      const nowMs = now();
+      const recent = (cur?.data?.recent ?? []).filter((r) => nowMs - r.at < ASSIGN_WINDOW_MS);
+      const { teamId, create } = chooseTeam({ teams, players: players.map((p) => p.value), recent, prenom, size, rng });
+      const pendingTeam = create ?? recent.find((r) => r.team?.id === teamId)?.team ?? null;
+      const entry = { pid, prenom, teamId, team: create, at: nowMs };
+      const next = { recent: [...recent, entry].slice(-ASSIGN_KEEP) };
+      const res = await store.setJSON(k.assign(g), next, cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
+      if (!res.modified) continue; // another join decided first: decide again
+      if (pendingTeam && !teams.some((t) => t.id === teamId)) {
+        await store.setJSON(k.team(g, teamId), pendingTeam, { onlyIfNew: true });
+        await refreshBoard(g, game);
+      }
+      return teamId;
+    }
+    throw new HttpError(409, "busy");
+  }
+
   async function readRecords(g, t) {
     const rows = await readAll(k.teamSteps(g, t));
     return Object.fromEntries(rows.map((r) => [r.rest, r.value]));
@@ -342,7 +386,7 @@ export function createApi({
         hitTokens: c.hitTokens + usage.hit,
         missTokens: c.missTokens + usage.miss,
         outputTokens: c.outputTokens + usage.out,
-        usd: c.usd + usageUsd(usage),
+        usd: c.usd + usageUsd(usage, llm?.model),
       }),
       EMPTY_COST,
     );
@@ -510,6 +554,45 @@ export function createApi({
       await store.setJSON(k.player(g, player.pid), next);
       return { player: { pid: next.pid, prenom: next.prenom, teamId: next.teamId } };
     },
+    async rename_player({ g, body }) {
+      const player = await requirePlayer(g, body.pid);
+      const prenom = cleanText(body.prenom, MAX_PRENOM);
+      if (!prenom) throw new HttpError(400, "invalid_prenom");
+      const next = { ...player, prenom };
+      await store.setJSON(k.player(g, player.pid), next);
+      return { player: { pid: next.pid, prenom: next.prenom, teamId: next.teamId } };
+    },
+    // The player's screen goes back to the join form at its next poll.
+    async remove_player({ g, body }) {
+      const player = await requirePlayer(g, body.pid);
+      await Promise.all([store.delete(k.player(g, player.pid)), store.delete(k.rate(g, player.pid))]);
+      return { removed: player.pid };
+    },
+    // Before the game: every player dealt out again, evenly (see rebalancePlan).
+    async rebalance({ g, game, state }) {
+      if (state.teamsLocked) throw new HttpError(409, "teams_locked");
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const [cur, teams, players] = await Promise.all([
+          store.getWithMetadata(k.assign(g), { type: "json" }),
+          readTeams(g),
+          readAll(k.players(g)),
+        ]);
+        // a join of the last seconds may not be readable yet: let it land first
+        const nowMs = now();
+        const known = new Set(players.map((p) => p.value.pid));
+        if ((cur?.data?.recent ?? []).some((r) => nowMs - r.at < JOIN_SETTLE_MS && !known.has(r.pid))) throw new HttpError(409, "busy");
+        const plan = rebalancePlan({ teams, players: players.map((p) => p.value), size: teamSizeOf(game), rng });
+        const res = await store.setJSON(k.assign(g), { recent: [] }, cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
+        if (!res.modified) continue;
+        await Promise.all(plan.create.map((t) => store.setJSON(k.team(g, t.id), t)));
+        const byPid = new Map(players.map((p) => [p.value.pid, p.value]));
+        await Promise.all(plan.moves.map((m) => store.setJSON(k.player(g, m.pid), { ...byPid.get(m.pid), teamId: m.teamId })));
+        await Promise.all(plan.remove.map((id) => store.delete(k.team(g, id))));
+        await refreshBoard(g, game);
+        return { moved: plan.moves.length, created: plan.create.map((t) => t.id), removed: plan.remove, teams: plan.teams };
+      }
+      throw new HttpError(409, "busy");
+    },
     async unlock({ g, game, body }) {
       const team = await requireTeam(g, body.teamId);
       if (typeof body.unlockId !== "string" || !Object.hasOwn(game.unlocks ?? {}, body.unlockId)) {
@@ -548,20 +631,15 @@ export function createApi({
       };
     },
 
+    // Players only give their first name: the server picks the team (see assignSeat).
     async "POST join"({ g, game, req }) {
       const body = await readBody(req);
       const prenom = cleanText(body.prenom, MAX_PRENOM);
       if (!prenom) throw new HttpError(400, "invalid_prenom");
-      const [state, teams, { blobs }] = await Promise.all([readState(g, game), readTeams(g), store.list({ prefix: k.players(g) })]);
+      const { blobs } = await store.list({ prefix: k.players(g) });
       if (blobs.length >= MAX_PLAYERS) throw new HttpError(403, "game_full");
-      const wanted = normalizeAnswer(prenom);
-      const rosterTeam = teams.find((t) => t.roster.some((p) => normalizeAnswer(p) === wanted));
-      const given = body.teamId === undefined || body.teamId === null || body.teamId === "" ? null : body.teamId;
-      if (given !== null && !teams.some((t) => t.id === given)) throw new HttpError(400, "unknown_team");
-      if (state.teamsLocked && rosterTeam && given !== null && given !== rosterTeam.id) throw new HttpError(409, "teams_locked");
-      const teamId = given ?? rosterTeam?.id;
-      if (!teamId) throw new HttpError(400, "unknown_team");
       const pid = newId();
+      const teamId = await assignSeat(g, game, pid, prenom);
       await store.setJSON(k.player(g, pid), { pid, prenom, teamId, joinedAt: new Date(now()).toISOString() });
       return { pid, prenom, teamId };
     },
@@ -637,6 +715,8 @@ export function createApi({
           color: team.color,
           score: teamScore(game, records),
           rank: frozen ? null : (board?.find((row) => row.teamId === t)?.rank ?? null),
+          // teams open while players join: the count the rank is out of
+          of: board?.length ?? null,
         },
         me: { prenom: player.prenom },
         state: publicState(state, nowMs),
@@ -789,7 +869,7 @@ export function createApi({
       // Flags: introduction, and an unlock code written to the agent that needs it.
       const code = detectUnlockCode(game, text);
       const codeForAgent = code && agent.knowledge.some((item) => item.when?.unlock === code) ? code : null;
-      const wantsIntro = intro || INTRO_RE.test(text);
+      const wantsIntro = intro || asksIntro(text);
       let flags = EMPTY_FLAGS;
       if (wantsIntro || codeForAgent) {
         flags = await update(
@@ -933,6 +1013,7 @@ export function createApi({
         steps: game.steps,
         unlockDefs: game.unlocks ?? {},
         teamPresets: game.teamPresets ?? [],
+        teamSize: teamSizeOf(game),
         agents: game.agents.map(content.agent).filter(Boolean).map(({ id, name, mood, color, availableFrom }) => ({ id, name, mood, color, availableFrom })),
         records: Object.fromEntries(teams.map((t, i) => [t.id, records[i]])),
         unlocks: Object.fromEntries(

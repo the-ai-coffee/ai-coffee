@@ -10,7 +10,7 @@ export const T0 = Date.parse("2026-12-22T19:00:00Z");
  * `call(method, path, body, key)` → { status, body }; `host(action, extra)`
  * uses the host key; `join(prenom, teamId)` returns the join body.
  */
-export function setup({ hostKey = "secret", llm, now, llmClock, llmBudgetMs, game: gameOverride } = {}) {
+export function setup({ hostKey = "secret", llm, now, llmClock, llmBudgetMs, game: gameOverride, rng } = {}) {
   const store = memoryStore();
   const content = createContent({ games: { t1: gameOverride ?? game }, agents });
   const clock = {
@@ -21,7 +21,7 @@ export function setup({ hostKey = "secret", llm, now, llmClock, llmBudgetMs, gam
     },
   };
   let n = 0;
-  const api = createApi({ store, content, llm, hostKey, now: now ?? (() => clock.t), newId: () => `p${++n}`, llmClock, llmBudgetMs });
+  const api = createApi({ store, content, llm, hostKey, now: now ?? (() => clock.t), newId: () => `p${++n}`, llmClock, llmBudgetMs, rng });
   const call = async (method, path, body, key) => {
     const headers = {};
     if (body !== undefined) headers["content-type"] = "application/json";

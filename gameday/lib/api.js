@@ -48,7 +48,7 @@ const qs = (g, params = {}) => {
 
 export const api = {
   game: (g) => request(`/game${qs(g)}`),
-  join: (g, prenom, teamId) => request(`/join${qs(g)}`, { method: "POST", body: { prenom, teamId } }),
+  join: (g, prenom) => request(`/join${qs(g)}`, { method: "POST", body: { prenom } }),
   teamState: (g, pid, since) => request(`/team-state${qs(g, { pid, since })}`),
   message: (g, pid, agent, text, intro = false) =>
     request(`/message${qs(g)}`, { method: "POST", body: { pid, agent, text, intro }, timeout: MESSAGE_TIMEOUT_MS }),

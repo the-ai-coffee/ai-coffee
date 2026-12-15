@@ -63,3 +63,10 @@ test("teamScore sums the points of validated steps only", () => {
   assert.equal(teamScore(game, { "c1.5": validated(), "c2.1": fresh(), "boss.2": validated() }), 300);
   assert.equal(teamScore(game, { ghost: validated() }), 0);
 });
+
+test("a typo in a long word validates and stores the accepted form, not the typo", () => {
+  const boss2 = stepById("boss.2");
+  const r = checkAnswer({ game, step: boss2, value: "Acueillir", record: fresh(), records: {}, nowMs: T, by: "Mike" });
+  assert.equal(r.result, "validated");
+  assert.equal(r.record.value, "accueillir");
+});

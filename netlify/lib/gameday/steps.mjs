@@ -2,7 +2,7 @@
 // reads the records from Blobs, calls these, and writes the result back with
 // a conditional write so two teammates can never score the same step twice.
 
-import { matchesAccept, normalizeAnswer } from "../../../gameday/lib/normalize.js";
+import { matchAccept } from "../../../gameday/lib/normalize.js";
 
 /** Lockout after a wrong answer, per team and step. */
 export const LOCK_MS = 15000;
@@ -25,15 +25,20 @@ export function playableSteps(game, opened, records = {}) {
   return opened.flatMap((id) => visibleSteps(game, id, records));
 }
 
-function isRight(game, step, value, records) {
-  if (Array.isArray(step.accept)) return matchesAccept(value, step.accept);
-  const pool = game.sets?.[step.set];
-  if (!Array.isArray(pool) || !matchesAccept(value, pool)) return false;
-  const answer = normalizeAnswer(value);
+/**
+ * The canonical (normalised) value a right answer stands for, or null when
+ * it is wrong. A typo is forgiven (see matchAccept), so the stored value is
+ * the accepted form it matched, never the typo itself.
+ */
+function rightValue(game, step, value, records) {
+  if (Array.isArray(step.accept)) return matchAccept(value, step.accept);
+  const answer = matchAccept(value, game.sets?.[step.set]);
+  if (answer === null) return null;
   // a value counts once per set: another validated step already used it
-  return !game.steps.some(
+  const used = game.steps.some(
     (other) => other.id !== step.id && other.set === step.set && isValidated(records[other.id]) && records[other.id].value === answer,
   );
+  return used ? null : answer;
 }
 
 /**
@@ -44,10 +49,11 @@ export function checkAnswer({ game, step, value, record, records = {}, nowMs, by
   if (isValidated(record)) return { result: "already_validated", record };
   if (nowMs < (record.lockedUntil ?? 0)) return { result: "locked", record };
   const attempts = (record.attempts ?? 0) + 1;
-  if (isRight(game, step, value, records)) {
+  const right = rightValue(game, step, value, records);
+  if (right !== null) {
     return {
       result: "validated",
-      record: { ...record, status: "validated", attempts, value: normalizeAnswer(value), by, at: new Date(nowMs).toISOString() },
+      record: { ...record, status: "validated", attempts, value: right, by, at: new Date(nowMs).toISOString() },
     };
   }
   return { result: "wrong", record: { ...record, attempts, lockedUntil: nowMs + LOCK_MS } };

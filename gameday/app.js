@@ -9,6 +9,7 @@ import { GAMEDAY_DELAYS, clockText } from "./lib/clock.js";
 import { cupLogo, errorText, h, icon, ordinal, replace, teamPicto } from "./lib/dom.js";
 import { portrait } from "./lib/portraits.js";
 import { themeToggle } from "./lib/theme.js";
+import { play, soundToggle, unlockOnGesture } from "./lib/sound.js";
 
 const params = new URLSearchParams(location.search);
 const g = params.get("g") ?? "07";
@@ -120,36 +121,9 @@ const storefront = () =>
 
 // ---------- join ----------
 
-// The join form refreshes the team list: the host often creates the teams
-// after players have opened the page.
-const JOIN_REFRESH_MS = 3000;
-let joinTimer = null;
-
-function stopJoinRefresh() {
-  clearInterval(joinTimer);
-  joinTimer = null;
-}
-
+// Players only give their first name: the server places them in a team.
 function renderJoin(error = "") {
-  stopJoinRefresh();
   const prenom = h("input", { id: "prenom", class: "gd-input", maxlength: 30, autocomplete: "given-name", required: true, placeholder: "ex. Awa", value: me?.prenom ?? "" });
-  const team = h("select", { id: "team", class: "gd-select" });
-  const noTeams = h("p", { class: "gd-small", role: "status" });
-  const fillTeams = (teams) => {
-    const picked = team.value;
-    replace(team, h("option", { value: "" }, "L'équipe prévue pour moi"), teams.map((t) => h("option", { value: t.id }, t.name)));
-    if (teams.some((t) => t.id === picked)) team.value = picked;
-    noTeams.textContent = teams.length ? "" : "Aucune équipe pour l'instant : les animateurs les créent. La liste se met à jour toute seule.";
-  };
-  fillTeams(game.teams);
-  joinTimer = setInterval(async () => {
-    try {
-      game = await api.game(g);
-      if (document.activeElement !== team) fillTeams(game.teams);
-    } catch {
-      // keep the current list; the next refresh tries again
-    }
-  }, JOIN_REFRESH_MS);
   const err = h("p", { class: "gd-error", role: "alert" }, error);
   const submit = h("button", { class: "gd-btn gd-btn--primary gd-btn--block", type: "submit" }, "Entrer dans le café");
   const form = h(
@@ -162,29 +136,18 @@ function renderJoin(error = "") {
         if (!clean) return void (err.textContent = errorText({ code: "invalid_prenom" }));
         submit.disabled = true;
         try {
-          me = await api.join(g, clean, team.value || undefined);
-          stopJoinRefresh();
+          me = await api.join(g, clean);
           store.set(me);
           startGame();
         } catch (ex) {
           err.textContent = errorText(ex);
-          if (ex.code === "unknown_team") team.focus();
           submit.disabled = false;
         }
       },
     },
-    h("div", { class: "gd-field" }, h("label", { for: "prenom" }, "Votre prénom"), prenom),
-    h(
-      "div",
-      { class: "gd-field" },
-      h("label", { for: "team" }, "Votre équipe"),
-      team,
-      noTeams,
-      h("span", { class: "gd-small" }, "Inscrit à l'avance ? Gardez « L'équipe prévue pour moi » : on vous place automatiquement."),
-    ),
+    h("div", { class: "gd-field" }, h("label", { for: "prenom" }, "Votre prénom"), prenom, h("span", { class: "gd-small" }, "Votre équipe vous est attribuée automatiquement.")),
     err,
     submit,
-    h("p", { class: "gd-notice" }, "Vos messages partent vers une IA (DeepSeek). N'y mettez aucune information personnelle."),
   );
   replace(
     app,
@@ -334,7 +297,7 @@ function buildGameView() {
     ui.phase,
     ui.score,
     ui.clock,
-    h("div", { class: "gd-bar__theme" }, themeToggle()),
+    h("div", { class: "gd-bar__theme", style: "display:flex;gap:0.4rem" }, soundToggle(), themeToggle()),
     h("div", { class: "gd-menu" }, ui.menuBtn, ui.menu),
   );
   replace(app, bar, ui.note, ui.layout, ui.tabs);
@@ -356,6 +319,7 @@ function renderMenu() {
     h("p", { class: "gd-menu__team" }, teamPicto(team.color), h("b", {}, team.name), rankText()),
     h("p", { class: "gd-small" }, `${me.prenom} · ${phaseLine(currentPhaseLabel())}`),
     state.hostNote ? h("p", { class: "gd-postit" }, state.hostNote) : null,
+    soundToggle({ labelled: true }),
     themeToggle({ labelled: true }),
   );
 }
@@ -399,7 +363,7 @@ function rankText() {
   const { team, state } = ts;
   if (state.frozen) return h("span", { class: "gd-team__rank" }, "classement gelé");
   if (!team.rank) return null;
-  const n = game.teams.length;
+  const n = team.of ?? game.teams.length; // teams open as players join: count from the last poll
   return h("span", { class: "gd-team__rank" }, n >= team.rank ? `${ordinal(team.rank)} sur ${n}` : ordinal(team.rank));
 }
 
@@ -649,12 +613,15 @@ function stepCard(s) {
           if (r.result === "wrong") {
             stepErrors.set(s.id, `« ${shown} » : pas tout à fait. Réessayez dans 15 s.`);
             stepFlash.set(s.id, { kind: "wrong", at: Date.now() });
+            play("wrong");
           } else if (r.result === "locked") {
             stepErrors.set(s.id, "Étape bloquée par une erreur récente.");
             stepFlash.set(s.id, { kind: "wrong", at: Date.now() });
+            play("wrong");
           } else {
             stepErrors.set(s.id, "");
             stepFlash.set(s.id, { kind: "right", at: Date.now() });
+            if (r.result === "validated") play("right");
           }
         } catch (ex) {
           stepErrors.set(s.id, errorText(ex));
@@ -872,6 +839,7 @@ async function tick() {
       next = await api.teamState(g, me.pid, "");
     }
     polledAt = Date.now();
+    if (ts && next.team.id === ts.team.id && teammateValidated(ts.steps, next.steps)) play("teammate");
     const added = absorb(next.messages);
     cursor = next.cursor || cursor;
     ts = next;
@@ -892,13 +860,22 @@ async function tick() {
       me = null;
       loop?.stop();
       loop = null;
-      renderJoin("Votre session a expiré : rejoignez à nouveau la partie.");
+      renderJoin("Vous ne faites plus partie de la partie (session expirée ou retirée par les animateurs) : rejoignez-la à nouveau.");
       return;
     }
     if (ui) ui.chatError.textContent = errorText(err);
     if (wait) wait.error.textContent = errorText(err);
     throw err;
   }
+}
+
+/**
+ * True when a step turned validated since the last poll without this player
+ * answering it (their own answer already played its sound).
+ */
+function teammateValidated(before, after) {
+  const was = new Map(before.map((s) => [s.id, s.status]));
+  return after.some((s) => s.status === "validated" && was.has(s.id) && was.get(s.id) !== "validated" && stepFlash.get(s.id)?.kind !== "right");
 }
 
 async function sendMessage(text, intro) {
@@ -957,6 +934,7 @@ setInterval(() => {
 }, 1000);
 
 async function boot() {
+  unlockOnGesture();
   try {
     game = await api.game(g);
   } catch (err) {
