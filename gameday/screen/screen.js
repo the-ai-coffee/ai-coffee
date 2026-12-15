@@ -19,7 +19,6 @@ const ui = {};
 const BLOCK_TITLE = "Enquête : chaque équipe à son rythme";
 const CAFE_ALT = "La devanture du Café Licorne la nuit : enseigne, store rayé, vitrine éclairée et un avis de recherche « Nova ?! »";
 const short = (label) => (label ?? "").split(" : ")[0];
-const timeOf = (iso) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 const EVENT_STAMP = { validated: "Étape validée", chapter: "Challenge ouvert" };
 
 function remaining() {
@@ -130,7 +129,6 @@ function render() {
           h("span", { class: "gd-stamp gd-stamp--ok" }, EVENT_STAMP[latest.type] ?? "Nouveau"),
           teamPicto(colorOf[latest.teamId], { size: 28 }),
           h("p", { class: "gd-spot__text" }, latest.text),
-          h("p", { class: "gd-spot__time" }, timeOf(latest.at)),
         )
       : null,
     h(
@@ -138,7 +136,7 @@ function render() {
       { class: "gd-live" },
       h("h2", { class: "gd-screen__h2" }, "En direct du café"),
       events.length
-        ? h("ol", { class: "gd-live__list" }, events.slice(0, 8).map((e) => h("li", { class: `gd-live__item gd-live__item--${e.type}` }, h("time", {}, timeOf(e.at)), h("span", {}, e.text))))
+        ? h("ol", { class: "gd-live__list" }, events.slice(0, 8).map((e) => h("li", { class: `gd-live__item gd-live__item--${e.type}` }, h("span", {}, e.text))))
         : h("p", { class: "gd-small" }, "Les validations s'afficheront ici."),
     ),
   );

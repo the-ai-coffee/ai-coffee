@@ -175,8 +175,13 @@ function renderHead() {
         { class: `gd-btn gd-btn--small${auto ? " gd-btn--armed" : ""}`, "aria-pressed": String(auto), title: "Une phase passe toute seule à la suivante à la fin de son chrono ; la prise en main, quand toutes les équipes ont validé", onclick: () => act("auto_advance", { on: !auto }) },
         auto ? "Enchaînement auto : activé" : "Enchaînement auto : désactivé",
       ),
-      h("button", { class: "gd-btn gd-btn--small", onclick: () => toggleProjection() }, projection ? "Quitter la projection" : "Mode projection"),
       themeToggle(),
+    ),
+    // outside .gd-controls, which projection hides: the way out stays visible
+    h(
+      "button",
+      { class: `gd-btn gd-btn--small${projection ? " gd-btn--armed" : ""}`, "aria-pressed": String(projection), title: projection ? "Ou touche Échap" : "Masque réponses et boutons avant de partager l'écran", onclick: () => toggleProjection() },
+      projection ? "✕ Quitter la projection" : "Mode projection",
     ),
     auto && next && st.status === "running" ? h("p", { class: "gd-small gd-host__next" }, `Ensuite : ${next.label}, automatiquement`) : null,
     ui.status,
@@ -189,6 +194,11 @@ function renderClock() {
   const sec = remaining();
   ui.clock.textContent = clockText(data.state.status, sec);
 }
+
+// Échap quits projection, so the host never gets stuck with hidden controls.
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && projection) toggleProjection();
+});
 
 function toggleProjection() {
   projection = !projection;
