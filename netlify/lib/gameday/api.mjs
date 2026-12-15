@@ -10,7 +10,7 @@ import { buildBoard } from "./board.mjs";
 import { leakedStep } from "./guard.mjs";
 import { activeUnlocks, agentAvailable, detectUnlockCode, knowledgeFor } from "./knowledge.mjs";
 import { LlmError, usageUsd } from "./llm.mjs";
-import { HISTORY_LIMIT, buildPrompt, parseAgentOutput } from "./prompts.mjs";
+import { HISTORY_LIMIT, asksIntro, buildPrompt, parseAgentOutput } from "./prompts.mjs";
 import { LOCK_MS, checkAnswer, hintCost, playableSteps, teamScore } from "./steps.mjs";
 import { blockDurationSec, blockOf, chapterOpening, freezeDueAt, teamView } from "./stages.mjs";
 import { renderTable } from "./tables.mjs";
@@ -31,7 +31,6 @@ export const MAX_TOKENS = 800;
 export const LLM_BUDGET_MS = 28_000;
 // Below this, a re-call after invalid JSON cannot finish: answer with a fallback.
 export const LLM_MIN_CALL_MS = 10_000;
-const INTRO_RE = /qui\s*es[-\s]*tu/i;
 // Messages written this recently are sent again on every poll, so one that
 // lands just after a later one is never skipped by the cursor. Clients
 // de-duplicate by id.
@@ -789,7 +788,7 @@ export function createApi({
       // Flags: introduction, and an unlock code written to the agent that needs it.
       const code = detectUnlockCode(game, text);
       const codeForAgent = code && agent.knowledge.some((item) => item.when?.unlock === code) ? code : null;
-      const wantsIntro = intro || INTRO_RE.test(text);
+      const wantsIntro = intro || asksIntro(text);
       let flags = EMPTY_FLAGS;
       if (wantsIntro || codeForAgent) {
         flags = await update(
