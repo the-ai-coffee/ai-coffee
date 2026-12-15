@@ -5,6 +5,7 @@ import { api } from "../lib/api.js";
 import { messageNode } from "../lib/chat.js";
 import { GAMEDAY_DELAYS, clockText } from "../lib/clock.js";
 import { errorText, h, replace, tokenColor } from "../lib/dom.js";
+import { themeToggle } from "../lib/theme.js";
 
 const g = new URLSearchParams(location.search).get("g") ?? "07";
 const KEY_STORAGE = "aic-gameday-hostkey";
@@ -167,6 +168,7 @@ function renderHead() {
     ),
     auto && next && st.status === "running" ? h("span", { class: "gd-small" }, `Ensuite : ${next.label}, automatiquement`) : null,
     h("button", { class: "gd-btn gd-btn--small", onclick: () => toggleProjection() }, projection ? "Quitter la projection" : "Mode projection"),
+    themeToggle(),
     ui.status,
   );
   renderClock();

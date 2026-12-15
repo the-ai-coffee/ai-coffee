@@ -27,7 +27,9 @@ export function replace(parent, ...children) {
 }
 
 /** Team and agent colours are DESIGN.md token names (accent, ink-2…). */
-export const tokenColor = (name) => (/^[a-z0-9-]+$/.test(name ?? "") ? `var(--${name})` : "var(--ink-2)");
+// Read through --gd-c-* first so gameday.css can remap them per theme (dark/light).
+export const tokenColor = (name) =>
+  /^[a-z0-9-]+$/.test(name ?? "") ? `var(--gd-c-${name}, var(--${name}))` : "var(--gd-c-ink-2, var(--ink-2))";
 
 /** Messages in French for the API error codes a player can meet. */
 export const ERRORS = {

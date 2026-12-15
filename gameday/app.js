@@ -6,6 +6,7 @@ import { ApiError, api } from "./lib/api.js";
 import { messageNode } from "./lib/chat.js";
 import { GAMEDAY_DELAYS, clockText } from "./lib/clock.js";
 import { errorText, h, replace, tokenColor } from "./lib/dom.js";
+import { themeToggle } from "./lib/theme.js";
 
 const params = new URLSearchParams(location.search);
 const g = params.get("g") ?? "07";
@@ -140,7 +141,8 @@ function renderJoin(error = "") {
     },
     h("img", { class: "gd-cafe gd-cafe--join", src: CAFE_IMAGE, alt: CAFE_ALT, width: 800, height: 500 }),
     h("p", { class: "gd-kicker" }, "AI Coffee · GameDay"),
-    h("h1", { class: "gd-title" }, game.title),
+    h("h1", { class: "gd-title gd-title--glitch", "data-text": game.title }, game.title),
+    h("p", { class: "gd-alert" }, "Alerte : Nova, l'agent IA du Café Licorne, ne répond plus"),
     h("p", { class: "gd-muted" }, "Nova, l'agent qui orchestre le Café Licorne, a disparu. Votre équipe enquête en interrogeant les autres agents."),
     h("div", { class: "gd-field" }, h("label", { for: "prenom" }, "Votre prénom"), prenom),
     h(
@@ -155,7 +157,7 @@ function renderJoin(error = "") {
     err,
     submit,
   );
-  replace(app, form);
+  replace(app, form, themeToggle({ floating: true }));
   prenom.focus();
 }
 
@@ -176,7 +178,8 @@ function buildWaitView() {
       { class: "gd-wait" },
       h("img", { class: "gd-cafe", src: CAFE_IMAGE, alt: CAFE_ALT, width: 800, height: 500 }),
       h("p", { class: "gd-kicker" }, "AI Coffee · GameDay"),
-      h("h1", { class: "gd-title" }, game.title),
+      h("h1", { class: "gd-title gd-title--glitch", "data-text": game.title }, game.title),
+    h("p", { class: "gd-alert" }, "Alerte : Nova, l'agent IA du Café Licorne, ne répond plus"),
       wait.team,
       h("p", { class: "gd-wait__lead" }, "Le Café Licorne n'a pas encore ouvert ses portes."),
       h("p", { class: "gd-muted" }, "Restez dans la salle principale. Votre écran d'enquête s'ouvrira tout seul au lancement de la prise en main."),
@@ -184,6 +187,7 @@ function buildWaitView() {
       wait.note,
       wait.error,
     ),
+    themeToggle({ floating: true }),
   );
 }
 
@@ -254,7 +258,7 @@ function buildGameView() {
     h("div", { class: "gd-quick" }, ui.chatError),
   );
   ui.layout = h("div", { class: "gd-layout", "data-tab": tab }, ui.agents, chat, ui.steps);
-  const bar = h("header", { class: "gd-bar" }, ui.team, ui.rank, ui.score, ui.phase, ui.clock, ui.note);
+  const bar = h("header", { class: "gd-bar" }, ui.team, ui.rank, ui.score, ui.phase, ui.clock, themeToggle(), ui.note);
   replace(app, bar, ui.layout, ui.tabs);
   renderTabs();
 }
@@ -543,12 +547,13 @@ function renderSteps() {
           "aria-selected": String(c.id === chapterTab),
           disabled: !c.opened,
           title: c.label,
+          style: `--p:${c.total ? c.done / c.total : 0}`,
           onclick: () => {
             chapterTab = c.id;
             renderSteps();
           },
         },
-        c.opened ? `${short(c.label)} ${c.done}/${c.total}` : `🔒 ${short(c.label)}`,
+        h("span", { class: "gd-chapter__name" }, c.opened ? `${short(c.label)} ${c.done}/${c.total}` : `🔒 ${short(c.label)}`),
       ),
     ),
   );

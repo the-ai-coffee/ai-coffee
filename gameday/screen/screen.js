@@ -5,6 +5,7 @@ import { pacedLoop } from "../../quiz/lib/pacing.js";
 import { api } from "../lib/api.js";
 import { GAMEDAY_DELAYS, clockText } from "../lib/clock.js";
 import { errorText, h, replace, tokenColor } from "../lib/dom.js";
+import { themeToggle } from "../lib/theme.js";
 
 const g = new URLSearchParams(location.search).get("g") ?? "07";
 const app = document.getElementById("app");
@@ -56,7 +57,7 @@ function render() {
       data.board.map((r) =>
         h(
           "li",
-          { style: r.rank === 1 ? "outline: 3px solid var(--accent)" : "" },
+          { class: r.rank === 1 ? "gd-board__first" : null },
           h("span", { class: "gd-board__rank" }, String(r.rank)),
           h("span", {}, h("span", { class: "gd-dot", style: `background:${tokenColor(colorOf[r.teamId])};margin-right:0.6rem` }), r.name, moves.get(r.teamId) ? h("span", { class: "gd-small", style: "margin-left:0.6rem;font-size:1.2rem" }, moves.get(r.teamId)) : null),
           h(
@@ -94,6 +95,7 @@ async function tick() {
 }
 
 async function boot() {
+  document.body.append(themeToggle({ floating: true }));
   try {
     game = await api.game(g);
   } catch (err) {
