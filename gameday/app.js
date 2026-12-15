@@ -1,11 +1,13 @@
-// GameDay team screen: join, then agents | chat | steps. Polls team-state at
-// the GAMEDAY_DELAYS cadence; the chat is kept per agent and only grows.
+// GameDay team screen (Café Licorne charter): join, then agents | chat |
+// dossier on a computer, the same three as tabs on a phone. Polls team-state
+// at the GAMEDAY_DELAYS cadence; the chat is kept per agent and only grows.
 import { pacedLoop } from "../quiz/lib/pacing.js";
 import { cleanPseudo } from "../quiz/lib/pseudo.js";
 import { ApiError, api } from "./lib/api.js";
 import { messageNode } from "./lib/chat.js";
 import { GAMEDAY_DELAYS, clockText } from "./lib/clock.js";
-import { errorText, h, replace, tokenColor } from "./lib/dom.js";
+import { cupLogo, errorText, h, icon, ordinal, replace, teamPicto } from "./lib/dom.js";
+import { portrait } from "./lib/portraits.js";
 import { themeToggle } from "./lib/theme.js";
 
 const params = new URLSearchParams(location.search);
@@ -44,7 +46,7 @@ let ts = null; // last team-state
 let cursor = "";
 let polledAt = 0;
 let selected = null; // agent id shown in the chat
-let tab = "chat";
+let tab = "agents"; // phone tab: agents | chat | steps
 let chapterTab = null; // chapter shown in the steps panel (self-paced block)
 let lastChapter = null; // the team's current chapter at the previous poll
 let sendBlockedUntil = 0;
@@ -69,7 +71,8 @@ let loop = null;
 let ui = null; // stable nodes of the game view (null while waiting)
 let wait = null; // stable nodes of the waiting view (null in the game)
 const CAFE_IMAGE = "media/cafe-licorne.svg";
-const CAFE_ALT = "La devanture du Café Licorne, porte entrouverte, avec une pancarte « Bientôt »";
+const LULU_IMAGE = "media/lulu.svg";
+const CAFE_ALT = "La devanture du Café Licorne la nuit : enseigne, store rayé, vitrine éclairée et un avis de recherche « Nova ?! »";
 
 /** Before the « Prise en main » opens, players only see the café front. */
 const isWaiting = (state) => state.status === "lobby" || !state.phase || state.phase === game.phases[0]?.id;
@@ -82,7 +85,38 @@ const knownNames = new Map(); // agent id → name, kept once seen
 const names = () => Object.fromEntries(knownNames);
 const arrivedAt = new Map(); // agent id → ms when it appeared during this visit
 let seenAgents = null; // ids available at the previous poll (null before the first one)
-const initial = (name) => (name ?? "?").replace(/^M\.\s*/, "").charAt(0).toUpperCase();
+let revealId = null; // agent shown in the « pousse la porte » panel
+const dismissed = new Set(); // agents whose reveal panel was closed
+
+// ---------- shared bits ----------
+
+const phaseShort = (label) => (label ?? "").split(" : ")[0];
+const phaseTitle = (label) => {
+  const parts = (label ?? "").split(" : ");
+  return parts.length > 1 ? parts.slice(1).join(" : ") : parts[0];
+};
+const phaseLine = (label) => (label ?? "").replace(" : ", " · ");
+
+/** A state stamp: a word in a tilted frame, never a colour alone. */
+const stamp = (text, kind = "") => h("span", { class: `gd-stamp${kind ? ` gd-stamp--${kind}` : ""}` }, text);
+
+/** The three house rules, shown on the café front. */
+const rules = () =>
+  h(
+    "ul",
+    { class: "gd-rules" },
+    h("li", {}, icon("chat"), "Interrogez les agents"),
+    h("li", {}, icon("folder"), "Validez les indices"),
+    h("li", {}, icon("star"), "Ramenez Nova"),
+  );
+
+const storefront = () =>
+  h(
+    "figure",
+    { class: "gd-front" },
+    h("img", { class: "gd-front__shop", src: CAFE_IMAGE, alt: CAFE_ALT, width: 400, height: 340 }),
+    h("img", { class: "gd-front__lulu", src: LULU_IMAGE, alt: "", width: 200, height: 200 }),
+  );
 
 // ---------- join ----------
 
@@ -98,7 +132,7 @@ function stopJoinRefresh() {
 
 function renderJoin(error = "") {
   stopJoinRefresh();
-  const prenom = h("input", { id: "prenom", class: "gd-input", maxlength: 30, autocomplete: "given-name", required: true, value: me?.prenom ?? "" });
+  const prenom = h("input", { id: "prenom", class: "gd-input", maxlength: 30, autocomplete: "given-name", required: true, placeholder: "ex. Awa", value: me?.prenom ?? "" });
   const team = h("select", { id: "team", class: "gd-select" });
   const noTeams = h("p", { class: "gd-small", role: "status" });
   const fillTeams = (teams) => {
@@ -117,11 +151,11 @@ function renderJoin(error = "") {
     }
   }, JOIN_REFRESH_MS);
   const err = h("p", { class: "gd-error", role: "alert" }, error);
-  const submit = h("button", { class: "gd-btn gd-btn--primary", type: "submit" }, "Rejoindre");
+  const submit = h("button", { class: "gd-btn gd-btn--primary gd-btn--block", type: "submit" }, "Entrer dans le café");
   const form = h(
     "form",
     {
-      class: "gd-join",
+      class: "gd-join__form",
       onsubmit: async (e) => {
         e.preventDefault();
         const clean = cleanPseudo(prenom.value);
@@ -139,11 +173,6 @@ function renderJoin(error = "") {
         }
       },
     },
-    h("img", { class: "gd-cafe gd-cafe--join", src: CAFE_IMAGE, alt: CAFE_ALT, width: 800, height: 500 }),
-    h("p", { class: "gd-kicker" }, "AI Coffee · GameDay"),
-    h("h1", { class: "gd-title gd-title--glitch", "data-text": game.title }, game.title),
-    h("p", { class: "gd-alert" }, "Alerte : Nova, l'agent IA du Café Licorne, ne répond plus"),
-    h("p", { class: "gd-muted" }, "Nova, l'agent qui orchestre le Café Licorne, a disparu. Votre équipe enquête en interrogeant les autres agents."),
     h("div", { class: "gd-field" }, h("label", { for: "prenom" }, "Votre prénom"), prenom),
     h(
       "div",
@@ -151,13 +180,30 @@ function renderJoin(error = "") {
       h("label", { for: "team" }, "Votre équipe"),
       team,
       noTeams,
-      h("span", { class: "gd-small" }, "Laissez « L'équipe prévue » si vous vous êtes inscrit : on vous place automatiquement."),
+      h("span", { class: "gd-small" }, "Inscrit à l'avance ? Gardez « L'équipe prévue pour moi » : on vous place automatiquement."),
     ),
-    h("p", { class: "gd-notice" }, "Vos messages sont envoyés à une IA (DeepSeek). N'y mettez aucune information personnelle."),
     err,
     submit,
+    h("p", { class: "gd-notice" }, "Vos messages partent vers une IA (DeepSeek). N'y mettez aucune information personnelle."),
   );
-  replace(app, form, themeToggle({ floating: true }));
+  replace(
+    app,
+    h(
+      "section",
+      { class: "gd-join" },
+      storefront(),
+      h(
+        "div",
+        { class: "gd-join__side" },
+        h("p", { class: "gd-kicker" }, "AI Coffee · GameDay"),
+        h("h1", { class: "gd-title" }, game.title),
+        h("p", { class: "gd-lede" }, "Nova, l'agente qui fait tourner le Café Licorne, n'a pas ouvert ce matin. Les autres agents savent des choses. À votre équipe de les faire parler."),
+        form,
+        rules(),
+      ),
+    ),
+    themeToggle({ floating: true }),
+  );
   prenom.focus();
 }
 
@@ -168,24 +214,28 @@ function buildWaitView() {
   wait = {
     team: h("p", { class: "gd-wait__team" }),
     clock: h("p", { class: "gd-wait__clock", "aria-label": "Ouverture dans" }),
-    note: h("p", { class: "gd-note", "aria-live": "polite" }),
+    note: h("p", { class: "gd-postit", "aria-live": "polite" }),
     error: h("p", { class: "gd-error", role: "status" }),
   };
   replace(
     app,
     h(
       "section",
-      { class: "gd-wait" },
-      h("img", { class: "gd-cafe", src: CAFE_IMAGE, alt: CAFE_ALT, width: 800, height: 500 }),
-      h("p", { class: "gd-kicker" }, "AI Coffee · GameDay"),
-      h("h1", { class: "gd-title gd-title--glitch", "data-text": game.title }, game.title),
-    h("p", { class: "gd-alert" }, "Alerte : Nova, l'agent IA du Café Licorne, ne répond plus"),
-      wait.team,
-      h("p", { class: "gd-wait__lead" }, "Le Café Licorne n'a pas encore ouvert ses portes."),
-      h("p", { class: "gd-muted" }, "Restez dans la salle principale. Votre écran d'enquête s'ouvrira tout seul au lancement de la prise en main."),
-      wait.clock,
-      wait.note,
-      wait.error,
+      { class: "gd-join gd-wait" },
+      storefront(),
+      h(
+        "div",
+        { class: "gd-join__side" },
+        h("p", { class: "gd-kicker" }, "AI Coffee · GameDay"),
+        h("h1", { class: "gd-title" }, game.title),
+        wait.team,
+        h("p", { class: "gd-wait__lead" }, "Le Café Licorne n'a pas encore ouvert ses portes."),
+        h("p", { class: "gd-lede" }, "Restez dans la salle principale. Votre écran d'enquête s'ouvrira tout seul au lancement de la prise en main."),
+        wait.clock,
+        wait.note,
+        wait.error,
+        rules(),
+      ),
     ),
     themeToggle({ floating: true }),
   );
@@ -194,7 +244,7 @@ function buildWaitView() {
 function renderWait() {
   if (!wait) buildWaitView();
   const { team, state } = ts;
-  replace(wait.team, h("span", { class: "gd-dot", style: `background:${tokenColor(team.color)}` }), `${me.prenom} · ${team.name}`);
+  replace(wait.team, teamPicto(team.color), h("b", {}, team.name), h("span", {}, ` · ${me.prenom}`));
   wait.note.textContent = state.hostNote ?? "";
   renderWaitClock();
 }
@@ -202,37 +252,49 @@ function renderWait() {
 function renderWaitClock() {
   if (!wait || !ts) return;
   const sec = remainingNow();
-  wait.clock.textContent = Number.isFinite(sec) ? `Ouverture prévue dans ${clockText(ts.state.status, sec)}` : "";
+  wait.clock.textContent = Number.isFinite(sec) ? `Ouverture dans ${clockText(ts.state.status, sec)}` : "";
 }
 
 // ---------- game view ----------
 
 function buildGameView() {
   wait = null;
+  revealShown = null;
   ui = {
     team: h("div", { class: "gd-team" }),
-    rank: h("div", { class: "gd-stat" }),
-    score: h("div", { class: "gd-stat" }),
-    phase: h("div", { class: "gd-phase" }),
-    clock: h("div", { class: "gd-clock", "aria-label": "Temps restant" }),
-    note: h("p", { class: "gd-note", "aria-live": "polite" }),
-    agents: h("nav", { class: "gd-agents", "aria-label": "Agents" }),
-    chatTitle: h("h2", {}),
-    chatSub: h("p", { class: "gd-small" }),
+    phase: h("p", { class: "gd-phase" }),
+    score: h("p", { class: "gd-score" }),
+    clockText: h("span", {}),
+    clock: null,
+    note: h("p", { class: "gd-postit gd-postit--bar", "aria-live": "polite" }),
+    sideNote: h("p", { class: "gd-postit gd-postit--side" }),
+    menu: h("div", { class: "gd-menu__panel", id: "gd-menu", hidden: true }),
+    menuBtn: h("button", { class: "gd-iconbtn gd-menu__btn", type: "button", "aria-label": "Menu", "aria-expanded": "false", "aria-controls": "gd-menu" }, icon("menu")),
+    agents: h("div", { class: "gd-agents__list" }),
+    chatHead: h("div", { class: "gd-chat__head" }),
     msgs: h("div", { class: "gd-msgs", "aria-live": "polite", "aria-relevant": "additions" }),
-    typing: h("p", { class: "gd-typing" }),
+    typing: h("div", { class: "gd-typing", "aria-hidden": "true" }),
     quick: h("div", { class: "gd-quick" }),
-    input: h("textarea", { class: "gd-textarea", maxlength: 400, rows: 2, "aria-label": "Votre message", placeholder: "Écrivez à l'agent…" }),
-    send: h("button", { class: "gd-btn gd-btn--primary", type: "submit" }, "Envoyer"),
+    input: h("textarea", { class: "gd-textarea", maxlength: 400, rows: 1, "aria-label": "Votre message", placeholder: "Écrivez à l'agent…" }),
+    send: h("button", { class: "gd-btn gd-btn--agent", type: "submit" }),
     chatError: h("p", { class: "gd-error", role: "status" }),
-    steps: h("section", { class: "gd-steps", "aria-label": "Étapes" }),
+    reveal: h("section", { class: "gd-reveal", "aria-live": "polite", hidden: true }),
+    steps: h("section", { class: "gd-steps", "aria-label": "Dossier du challenge" }),
     layout: null,
-    tabs: h("nav", { class: "gd-tabs", role: "tablist" }),
+    tabs: h("nav", { class: "gd-tabs", role: "tablist", "aria-label": "Vues" }),
   };
+  ui.clock = h("p", { class: "gd-clock", "aria-label": "Temps restant" }, icon("clock"), ui.clockText);
   ui.input.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       sendMessage(ui.input.value, false);
+    }
+  });
+  ui.menuBtn.addEventListener("click", () => setMenu(ui.menu.hidden));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && ui && !ui.menu.hidden) {
+      setMenu(false);
+      ui.menuBtn.focus();
     }
   });
   const compose = h(
@@ -250,50 +312,106 @@ function buildGameView() {
   const chat = h(
     "section",
     { class: "gd-chat", "aria-label": "Conversation" },
-    h("div", { class: "gd-chat__head" }, ui.chatTitle, ui.chatSub),
+    ui.chatHead,
     ui.msgs,
     ui.typing,
-    ui.quick,
-    compose,
-    h("div", { class: "gd-quick" }, ui.chatError),
+    h("div", { class: "gd-chat__foot" }, ui.quick, compose, h("p", { class: "gd-keys" }, "Entrée pour envoyer · Maj + Entrée pour aller à la ligne · 1 message toutes les 5 s"), ui.chatError),
+    ui.reveal,
   );
-  ui.layout = h("div", { class: "gd-layout", "data-tab": tab }, ui.agents, chat, ui.steps);
-  const bar = h("header", { class: "gd-bar" }, ui.team, ui.rank, ui.score, ui.phase, ui.clock, themeToggle(), ui.note);
-  replace(app, bar, ui.layout, ui.tabs);
+  const agents = h("aside", { class: "gd-agents", "aria-label": "Agents" }, h("h2", { class: "gd-coltitle" }, "Les agents du café"), ui.agents, ui.sideNote);
+  ui.layout = h("div", { class: "gd-layout", "data-tab": tab }, agents, chat, ui.steps, ui.reveal);
+  const brand = h(
+    "div",
+    { class: "gd-brand" },
+    cupLogo(),
+    h("div", {}, h("p", { class: "gd-kicker" }, "AI Coffee · GameDay"), h("p", { class: "gd-brand__title" }, game.title)),
+  );
+  const bar = h(
+    "header",
+    { class: "gd-bar" },
+    brand,
+    ui.team,
+    ui.phase,
+    ui.score,
+    ui.clock,
+    h("div", { class: "gd-bar__theme" }, themeToggle()),
+    h("div", { class: "gd-menu" }, ui.menuBtn, ui.menu),
+  );
+  replace(app, bar, ui.note, ui.layout, ui.tabs);
+  renderTabs();
+}
+
+function setMenu(open) {
+  ui.menu.hidden = !open;
+  ui.menuBtn.setAttribute("aria-expanded", String(open));
+  if (open) renderMenu();
+}
+
+// phone menu: what the top bar has no room for
+function renderMenu() {
+  if (!ui || ui.menu.hidden || !ts) return;
+  const { team, state } = ts;
+  replace(
+    ui.menu,
+    h("p", { class: "gd-menu__team" }, teamPicto(team.color), h("b", {}, team.name), rankText()),
+    h("p", { class: "gd-small" }, `${me.prenom} · ${phaseLine(currentPhaseLabel())}`),
+    state.hostNote ? h("p", { class: "gd-postit" }, state.hostNote) : null,
+    themeToggle({ labelled: true }),
+  );
+}
+
+const TABS = [
+  ["agents", "Agents", "users"],
+  ["chat", "Conversation", "chat"],
+  ["steps", "Challenge", "folder"],
+];
+
+function setTab(id) {
+  tab = id;
+  ui.layout.dataset.tab = id;
   renderTabs();
 }
 
 function renderTabs() {
-  const button = (id, label) =>
-    h(
-      "button",
-      {
-        role: "tab",
-        "aria-selected": String(tab === id),
-        onclick: () => {
-          tab = id;
-          ui.layout.dataset.tab = id;
-          renderTabs();
-        },
-      },
-      label,
-    );
+  const unreadTotal = [...unread.entries()].filter(([id]) => id !== selected).reduce((a, [, n]) => a + n, 0);
   const pending = (ts?.steps ?? []).filter((s) => s.status !== "validated").length;
-  replace(ui.tabs, button("chat", "Chat"), button("steps", pending ? `Étapes (${pending})` : "Étapes"));
+  replace(
+    ui.tabs,
+    TABS.map(([id, label, ico]) => {
+      const count = id === "agents" ? unreadTotal : 0;
+      return h(
+        "button",
+        { role: "tab", type: "button", "aria-selected": String(tab === id), onclick: () => setTab(id) },
+        h("span", { class: "gd-tabs__ico" }, icon(ico, { size: 22 }), count ? h("span", { class: "gd-count", "aria-label": `${count} non lus` }, String(count)) : null),
+        id === "steps" && pending ? `${label} (${pending})` : label,
+      );
+    }),
+  );
+}
+
+function currentPhaseLabel() {
+  const { state } = ts;
+  if (ts.chapters) return phaseOf(ts.chapters.current)?.label ?? "";
+  return state.phase ? (phaseOf(state.phase)?.label ?? "") : "Accueil : la partie va commencer";
+}
+
+function rankText() {
+  const { team, state } = ts;
+  if (state.frozen) return h("span", { class: "gd-team__rank" }, "classement gelé");
+  if (!team.rank) return null;
+  const n = game.teams.length;
+  return h("span", { class: "gd-team__rank" }, n >= team.rank ? `${ordinal(team.rank)} sur ${n}` : ordinal(team.rank));
 }
 
 function renderHeader() {
   const { team, state } = ts;
-  replace(ui.team, h("span", { class: "gd-dot", style: `background:${tokenColor(team.color)}` }), team.name);
-  replace(ui.rank, h("b", {}, state.frozen ? "gelé" : team.rank ? `${team.rank}${team.rank === 1 ? "er" : "e"}` : "–"), h("span", {}, "rang"));
-  replace(ui.score, h("b", {}, String(team.score)), h("span", {}, "points"));
-  ui.phase.textContent = ts.chapters
-    ? `${phaseOf(ts.chapters.current)?.label ?? ""} · à votre rythme`
-    : state.phase
-      ? (phaseOf(state.phase)?.label ?? "")
-      : "Accueil : la partie va commencer";
+  replace(ui.team, teamPicto(team.color), h("b", {}, team.name), rankText());
+  ui.phase.textContent = phaseLine(currentPhaseLabel());
+  replace(ui.score, h("b", {}, String(team.score)), " points");
   ui.note.textContent = state.hostNote ?? "";
+  ui.sideNote.textContent = state.hostNote ?? "";
   renderClock();
+  renderMenu();
 }
 
 function remainingNow() {
@@ -305,33 +423,44 @@ function remainingNow() {
 function renderClock() {
   if (!ui || !ts) return;
   const sec = remainingNow();
-  ui.clock.textContent = clockText(ts.state.status, sec) || "--:--";
+  ui.clockText.textContent = clockText(ts.state.status, sec) || "--:--";
   ui.clock.classList.toggle("gd-clock--low", sec !== null && sec <= 120);
 }
 
-function agentLabel(a, info) {
-  const now = Date.now();
-  if (a.mystery) {
+function agentLabel(a) {
+  if (a.mystery || !a.available) {
     const from = phaseOf(a.availableFrom);
-    return from ? `Arrive : ${from.label.split(" : ")[0]}` : "Arrive plus tard";
-  }
-  if (!a.available) {
-    const from = phaseOf(info?.availableFrom);
-    return from ? `Arrive : ${from.label.split(" : ")[0]}` : "Pas encore là";
+    return from ? `Arrive : ${phaseShort(from.label)}` : "Arrive plus tard";
   }
   if (a.typing) return "écrit…";
-  return a.introduced ? (a.role ?? info?.mood ?? "") : "? Demandez-lui qui il est";
+  return a.introduced ? (a.role ?? a.mood ?? "") : "? Demandez-lui qui il est";
 }
 
-/** Notes the agents that just arrived, for the « Nouveau » badge and the reveal animation. */
+/** Notes the agents that just arrived, for the « Nouveau » stamp and the reveal panel. */
 function trackArrivals() {
   const now = ts.agents.filter((a) => a.available).map((a) => a.id);
   for (const a of ts.agents) if (a.name) knownNames.set(a.id, a.name);
-  if (seenAgents) for (const id of now) if (!seenAgents.has(id)) arrivedAt.set(id, Date.now());
+  if (seenAgents) {
+    for (const id of now) {
+      if (seenAgents.has(id)) continue;
+      arrivedAt.set(id, Date.now());
+      // an agent arriving during the visit pushes the door: show it once
+      if (!dismissed.has(id) && !conversations.get(id)?.size) revealId = id;
+    }
+  }
   seenAgents = new Set(now);
 }
 
 const ARRIVAL_ANIM_MS = 1200;
+
+function pickAgent(id) {
+  selected = id;
+  unread.set(id, 0);
+  if (revealId === id) closeReveal();
+  setTab("chat");
+  renderAll();
+  ui.input.focus();
+}
 
 function renderAgents() {
   if (!selected || !ts.agents.find((a) => a.id === selected)?.available) {
@@ -340,51 +469,81 @@ function renderAgents() {
   replace(
     ui.agents,
     ts.agents.map((a) => {
-      const info = a;
       if (a.mystery) {
         return h(
           "button",
-          { class: "gd-agent gd-agent--mystery", disabled: true, "aria-label": `Agent mystère. ${agentLabel(a, info)}` },
-          h("span", { class: "gd-avatar", "aria-hidden": "true" }, "?"),
-          h("span", { class: "gd-agent__name" }, "Agent mystère"),
-          h("span", { class: "gd-agent__sub" }, agentLabel(a, info)),
+          { class: "gd-agent gd-agent--mystery", type: "button", disabled: true, "aria-label": `Agent mystère. ${agentLabel(a)}` },
+          portrait("mystery", { size: 40 }),
+          h("span", { class: "gd-agent__body" }, h("span", { class: "gd-agent__name" }, "Agent mystère"), h("span", { class: "gd-agent__sub" }, agentLabel(a))),
+          stamp("Verrouillé", "muted"),
         );
       }
       const count = unread.get(a.id) ?? 0;
       const since = arrivedAt.has(a.id) ? Date.now() - arrivedAt.get(a.id) : Infinity;
       const fresh = arrivedAt.has(a.id) && a.id !== selected && !conversations.get(a.id)?.size;
+      const current = a.id === selected;
       return h(
         "button",
         {
-          class: `gd-agent${since < ARRIVAL_ANIM_MS ? " gd-agent--arrived" : ""}`,
+          class: `gd-agent${fresh ? " gd-agent--new" : ""}${since < ARRIVAL_ANIM_MS ? " gd-agent--arrived" : ""}`,
+          type: "button",
           style: since < ARRIVAL_ANIM_MS ? `animation-delay:-${Math.round(since)}ms` : null,
-          "aria-pressed": String(a.id === selected),
+          "aria-pressed": String(current),
           disabled: !a.available,
-          onclick: () => {
-            selected = a.id;
-            unread.set(a.id, 0);
-            tab = "chat";
-            ui.layout.dataset.tab = "chat";
-            renderAll();
-            ui.input.focus();
-          },
+          onclick: () => pickAgent(a.id),
         },
-        h("span", { class: "gd-avatar", style: `background:${tokenColor(info?.color)}`, "aria-hidden": "true" }, a.introduced ? initial(a.name) : "?"),
+        portrait(a.id, { size: 40 }),
         h(
           "span",
-          { class: "gd-agent__name" },
-          a.name,
-          count && a.id !== selected ? h("span", { class: "gd-badge", "aria-label": `${count} nouveaux` }, String(count)) : null,
-          fresh ? h("span", { class: "gd-new" }, "Nouveau") : null,
+          { class: "gd-agent__body" },
+          h("span", { class: "gd-agent__name" }, a.name, a.available ? h("span", { class: "gd-online", title: "en ligne" }, h("span", { class: "gd-sr" }, " en ligne")) : null),
+          h("span", { class: `gd-agent__sub${a.typing ? " gd-agent__sub--typing" : ""}` }, agentLabel(a)),
         ),
-        h("span", { class: "gd-agent__sub" }, agentLabel(a, info)),
+        count && !current ? h("span", { class: "gd-count", "aria-label": `${count} nouveaux messages` }, String(count)) : null,
+        fresh ? stamp("Nouveau", "lav") : null,
       );
     }),
   );
 }
 
+// ---------- the « pousse la porte » panel ----------
+
+function closeReveal() {
+  if (revealId) dismissed.add(revealId);
+  revealId = null;
+  if (ui) renderReveal();
+}
+
+let revealShown = null; // agent the panel is built for: never rebuilt (and re-animated) on a poll
+function renderReveal() {
+  const a = revealId ? ts.agents.find((x) => x.id === revealId && x.available) : null;
+  ui.reveal.hidden = !a;
+  if ((a?.id ?? null) === revealShown) return;
+  revealShown = a?.id ?? null;
+  if (!a) return void replace(ui.reveal);
+  const talk = h("button", { class: "gd-btn gd-btn--agent", type: "button", onclick: () => pickAgent(a.id) }, `Parler à ${a.name}`);
+  replace(
+    ui.reveal,
+    h("p", { class: "gd-reveal__tag" }, stamp("Nouveau dans le café", "lav")),
+    h("div", { class: "gd-reveal__portrait" }, portrait(a.id, { size: 132 })),
+    h("h2", { class: "gd-reveal__title" }, `${a.name} pousse la porte`),
+    h("p", { class: "gd-lede" }, "Un nouvel agent vient d'entrer au Café Licorne. Il sait peut-être quelque chose : demandez-lui qui il est."),
+    h("div", { class: "gd-reveal__actions" }, talk, h("button", { class: "gd-btn", type: "button", onclick: closeReveal }, "Plus tard")),
+    h("p", { class: "gd-hand" }, "Méfiez-vous des clients trop aimables…"),
+  );
+}
+
+// ---------- conversation ----------
+
 let shownAgent = null; // agent whose messages are in ui.msgs
 const shownIds = new Set();
+
+/** A bubble; agent lines get the agent's portrait beside them. */
+function bubble(m) {
+  const node = messageNode(m, document, names());
+  if (m.kind !== "agent" && m.kind !== "fallback") return node;
+  return h("div", { class: "msg-row" }, portrait(m.agent, { size: 32 }), node);
+}
 
 // Appends only new bubbles, so screen readers announce each message once.
 function renderMessages({ scroll = false } = {}) {
@@ -398,7 +557,7 @@ function renderMessages({ scroll = false } = {}) {
   const list = [...(conversations.get(selected)?.values() ?? [])].sort((x, y) => (x.id < y.id ? -1 : 1));
   const empty = ui.msgs.querySelector(".gd-empty");
   if (!list.length) {
-    if (!empty) ui.msgs.append(h("p", { class: "gd-small gd-empty" }, a?.available ? "Commencez par lui demander « Qui es-tu ? »." : "Cet agent n'est pas encore disponible."));
+    if (!empty) ui.msgs.append(h("p", { class: "gd-empty" }, a?.available ? "Commencez par lui demander « Qui es-tu ? »." : "Cet agent n'est pas encore disponible."));
     return;
   }
   empty?.remove();
@@ -413,7 +572,7 @@ function renderMessages({ scroll = false } = {}) {
   for (const m of list) {
     if (shownIds.has(m.id)) continue;
     shownIds.add(m.id);
-    ui.msgs.append(messageNode(m, document, names()));
+    ui.msgs.append(bubble(m));
   }
   if (scroll || atBottom) ui.msgs.scrollTop = ui.msgs.scrollHeight;
 }
@@ -421,15 +580,28 @@ function renderMessages({ scroll = false } = {}) {
 function renderCompose() {
   const found = ts.agents.find((x) => x.id === selected);
   const a = found?.mystery ? null : found;
-  ui.chatTitle.textContent = a ? a.name : "Agents";
-  ui.chatSub.textContent = a ? agentLabel(a, agentInfo(selected)) : "";
-  ui.typing.textContent = a?.typing ? `${a.name} écrit…` : "";
+  const count = conversations.get(selected)?.size ?? 0;
+  replace(
+    ui.chatHead,
+    a ? portrait(a.id, { size: 48 }) : null,
+    h(
+      "div",
+      { class: "gd-chat__who" },
+      h("h2", {}, a ? a.name : "Agents"),
+      a ? h("p", { class: "gd-chat__sub" }, a.introduced ? `${a.role ?? ""} du Café Licorne` : "? Demandez-lui qui il est", " · ", h("span", { class: "gd-online-text" }, "en ligne")) : null,
+    ),
+    a ? h("p", { class: "gd-chat__count" }, `${count} message${count > 1 ? "s" : ""} de l'équipe`) : null,
+  );
+  if (a?.typing) replace(ui.typing, portrait(a.id, { size: 32 }), h("p", { class: "gd-typing__bubble" }, `${a.name} écrit`, h("span", { class: "gd-dots" }, h("i"), h("i"), h("i"))));
+  else replace(ui.typing);
   const open = ts.state.status === "running" && a?.available;
   const waitMs = sendBlockedUntil - Date.now();
   ui.send.disabled = !open || sending || waitMs > 0;
   ui.input.disabled = !open;
-  ui.send.textContent = sending ? "Envoi…" : waitMs > 0 ? `Envoyer (${Math.ceil(waitMs / 1000)} s)` : "Envoyer";
-  replace(ui.quick, open ? h("button", { class: "gd-btn gd-btn--small", type: "button", disabled: sending || waitMs > 0, onclick: () => sendMessage(INTRO_TEXT, true) }, INTRO_TEXT) : null);
+  ui.input.placeholder = a ? `Écrire à ${a.name}…` : "Écrivez à l'agent…";
+  replace(ui.send, sending ? "Envoi…" : waitMs > 0 ? `Envoyer (${Math.ceil(waitMs / 1000)} s)` : "Envoyer", sending || waitMs > 0 ? null : icon("send", { size: 16 }));
+  const asked = a && (a.introduced || [...(conversations.get(a.id)?.values() ?? [])].some((m) => m.kind === "user"));
+  replace(ui.quick, open && !asked ? h("button", { class: "gd-btn gd-btn--chip", type: "button", disabled: sending || waitMs > 0, onclick: () => sendMessage(INTRO_TEXT, true) }, INTRO_TEXT) : null);
 }
 
 function renderChat(opts) {
@@ -437,23 +609,35 @@ function renderChat(opts) {
   renderCompose();
 }
 
+// ---------- the dossier: steps of the challenge ----------
+
+// The points counter of a just-validated step counts up with CSS (@property
+// --gd-n); the number is also in the text for screen readers.
+function validatedBlock(s, flash) {
+  const pop = flash.kind === "right";
+  return h(
+    "div",
+    { class: `gd-step__done${pop ? " gd-step__done--pop" : ""}`, style: pop ? flash.style : null },
+    stamp("Validé", "ok"),
+    h("div", { class: "gd-step__done-body" }, h("p", { class: "gd-step__q" }, s.question), h("p", { class: "gd-step__value" }, s.value ?? "")),
+    pop ? h("span", { class: "gd-plus", style: `--gd-to:${s.points};${flash.style}`, "aria-label": `+${s.points} points` }) : h("span", { class: "gd-step__pts" }, `+${s.points}`),
+  );
+}
+
 function stepCard(s) {
   const now = Date.now();
   const locked = s.status !== "validated" && s.lockedUntil > now;
   const flash = flashAttrs(s.id);
-  const cls = `gd-card${s.status === "validated" ? " gd-card--done" : locked ? " gd-card--locked" : ""}${flash.kind ? ` gd-card--${flash.kind}` : ""}`;
-  const head = [
-    h("span", { class: "gd-card__pts" }, `${s.points} pts`),
-    h("p", { class: "gd-card__q" }, s.question),
-  ];
+  const cls = `gd-step${s.status === "validated" ? " gd-step--done" : locked ? " gd-step--locked" : ""}${flash.kind ? ` gd-step--${flash.kind}` : ""}`;
   if (s.status === "validated") {
-    return h("article", { class: cls, style: flash.style }, head, h("p", { class: "gd-card__ok" }, `✓ Validée : ${s.value ?? ""}`), s.hint ? h("p", { class: "gd-card__hint" }, `💡 ${s.hint}`) : null);
+    return h("article", { class: cls, style: flash.style }, validatedBlock(s, flash), s.hint ? h("p", { class: "gd-step__hint" }, icon("bulb", { size: 16 }), s.hint) : null);
   }
-  const input = h("input", { class: "gd-input", maxlength: 200, "aria-label": `Réponse : ${s.question}`, disabled: locked, autocomplete: "off" });
-  const button = h("button", { class: "gd-btn gd-btn--accent", type: "submit", disabled: locked || ts.state.status !== "running" }, locked ? `${Math.ceil((s.lockedUntil - now) / 1000)} s` : "Valider");
+  const input = h("input", { class: "gd-input", maxlength: 200, "aria-label": `Réponse : ${s.question}`, placeholder: "Votre réponse", disabled: locked, autocomplete: "off" });
+  const button = h("button", { class: "gd-btn gd-btn--primary", type: "submit", disabled: locked || ts.state.status !== "running" }, locked ? `${Math.ceil((s.lockedUntil - now) / 1000)} s` : "Valider");
   const form = h(
     "form",
     {
+      class: "gd-step__form",
       onsubmit: async (e) => {
         e.preventDefault();
         const value = input.value.trim();
@@ -463,13 +647,13 @@ function stepCard(s) {
           const r = await api.answer(g, me.pid, s.id, value);
           const shown = value.length > 40 ? `${value.slice(0, 40)}…` : value;
           if (r.result === "wrong") {
-            stepErrors.set(s.id, `✗ « ${shown} » : mauvaise réponse. Réessayez dans 15 s.`);
+            stepErrors.set(s.id, `« ${shown} » : pas tout à fait. Réessayez dans 15 s.`);
             stepFlash.set(s.id, { kind: "wrong", at: Date.now() });
           } else if (r.result === "locked") {
             stepErrors.set(s.id, "Étape bloquée par une erreur récente.");
             stepFlash.set(s.id, { kind: "wrong", at: Date.now() });
           } else {
-            stepErrors.set(s.id, "✓ Bonne réponse !");
+            stepErrors.set(s.id, "");
             stepFlash.set(s.id, { kind: "right", at: Date.now() });
           }
         } catch (ex) {
@@ -485,18 +669,26 @@ function stepCard(s) {
     button,
   );
   const msg = stepErrors.get(s.id) || (locked ? `Bloquée : réessayer dans ${Math.ceil((s.lockedUntil - now) / 1000)} s` : "");
-  return h("article", { class: cls, style: flash.style }, head, form, hintBlock(s), h("p", { class: "gd-error", role: "status" }, msg));
+  return h(
+    "article",
+    { class: cls, style: flash.style },
+    h("p", { class: "gd-step__q" }, s.question),
+    h("p", { class: "gd-step__meta" }, `${s.points} points`),
+    form,
+    h("p", { class: "gd-error", role: "status" }, msg),
+    hintBlock(s),
+  );
 }
 
 // A paid hint: the first click arms the button, the second one buys it, so
 // nobody spends the team's points by accident.
 function hintBlock(s) {
-  if (s.hint) return h("p", { class: "gd-card__hint" }, `💡 ${s.hint}`);
+  if (s.hint) return h("p", { class: "gd-step__hint" }, icon("bulb", { size: 16 }), s.hint);
   if (s.hintCost === null || s.hintCost === undefined) return null;
   const free = s.hintCost === 0;
   const armed = free || (hintArmed.get(s.id) ?? 0) > Date.now();
-  const label = free ? "💡 Indice (gratuit)" : armed ? `Confirmer : −${s.hintCost} pts pour l'équipe` : `💡 Indice (−${s.hintCost} pts)`;
-  const btn = h("button", { class: `gd-btn gd-btn--hint${armed && !free ? " gd-btn--armed" : ""}`, type: "button", disabled: ts.state.status !== "running" }, label);
+  const label = free ? "Indice gratuit" : armed ? `Confirmer : −${s.hintCost} points pour l'équipe` : `Indice · −${s.hintCost} points`;
+  const btn = h("button", { class: `gd-btn gd-btn--hint${armed && !free ? " gd-btn--armed" : ""}`, type: "button", disabled: ts.state.status !== "running" }, icon("bulb", { size: 16 }), label);
   btn.addEventListener("click", async () => {
     if (!armed) {
       hintArmed.set(s.id, Date.now() + HINT_CONFIRM_MS);
@@ -514,23 +706,57 @@ function hintBlock(s) {
     }
     loop?.wake();
   });
-  return h("div", { class: "gd-card__hintbar" }, btn);
+  return btn;
+}
+
+/** One segment per step: validated, the next to find, still to come. */
+function progressRail(steps) {
+  const firstOpen = steps.findIndex((s) => s.status !== "validated");
+  return h(
+    "div",
+    { class: "gd-seg", role: "img", "aria-label": `${steps.filter((s) => s.status === "validated").length} étape(s) validée(s) sur ${steps.length}` },
+    steps.map((s, i) => h("i", { class: s.status === "validated" ? "gd-seg--done" : i === firstOpen ? "gd-seg--now" : "" })),
+  );
+}
+
+function dossier({ index, total, label, steps, extra }) {
+  const done = steps.filter((s) => s.status === "validated").length;
+  const all = steps.length > 0 && done === steps.length;
+  return h(
+    "article",
+    { class: "gd-dossier" },
+    index ? h("p", { class: "gd-dossier__tab" }, `Dossier ${index} / ${total}`) : null,
+    h("p", { class: "gd-dossier__meta" }, steps.length ? (all ? `${steps.length} étape${steps.length > 1 ? "s" : ""} sur ${steps.length}` : `Étape ${done + 1} sur ${steps.length}`) : "", all ? stamp("Terminé", "ok") : stamp("En cours", "honey")),
+    h("h2", { class: "gd-dossier__title" }, phaseTitle(label)),
+    steps.length ? progressRail(steps) : null,
+    steps.map(stepCard),
+    extra,
+  );
 }
 
 function renderSteps() {
   // keep focus and typed text: never rebuild under a player typing an answer
   if (ui.steps.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
   const { steps, state } = ts;
-  const title = h("h2", {}, "Étapes");
   if (state.status === "lobby" || !steps.length) {
-    replace(ui.steps, title, h("p", { class: "gd-small" }, state.status === "ended" ? "Partie terminée : regardez l'écran partagé pour le podium." : "Les étapes apparaissent au lancement de chaque challenge."));
+    replace(
+      ui.steps,
+      h(
+        "article",
+        { class: "gd-dossier gd-dossier--empty" },
+        h("h2", { class: "gd-dossier__title" }, state.status === "ended" ? "Partie terminée" : "Pas encore de dossier"),
+        h("p", {}, state.status === "ended" ? "Regardez l'écran partagé pour le podium." : "Les étapes apparaissent au lancement de chaque challenge."),
+      ),
+    );
     return;
   }
-  if (!ts.chapters) return void replace(ui.steps, title, steps.map(stepCard));
-  // self-paced: one tab per chapter; the team plays any opened one
+  if (!ts.chapters) {
+    replace(ui.steps, dossier({ label: phaseOf(state.phase)?.label ?? "Étapes", steps }));
+    return;
+  }
+  // self-paced: one folder per chapter; the team plays any opened one
   const { list, current, next } = ts.chapters;
   if (!chapterTab || !list.some((c) => c.id === chapterTab && c.opened)) chapterTab = current;
-  const short = (label) => label.split(" : ")[0];
   const tabs = h(
     "div",
     { class: "gd-chapters", role: "tablist", "aria-label": "Challenges" },
@@ -544,25 +770,30 @@ function renderSteps() {
           "aria-selected": String(c.id === chapterTab),
           disabled: !c.opened,
           title: c.label,
-          style: `--p:${c.total ? c.done / c.total : 0}`,
           onclick: () => {
             chapterTab = c.id;
             renderSteps();
           },
         },
-        h("span", { class: "gd-chapter__name" }, c.opened ? `${short(c.label)} ${c.done}/${c.total}` : `🔒 ${short(c.label)}`),
+        c.opened ? null : icon("lock", { size: 12 }),
+        h("span", {}, phaseShort(c.label)),
+        c.opened ? h("span", { class: "gd-chapter__n" }, `${c.done}/${c.total}`) : null,
       ),
     ),
   );
-  const shown = list.find((c) => c.id === chapterTab);
+  const index = list.findIndex((c) => c.id === chapterTab);
+  const shown = list[index];
   replace(
     ui.steps,
-    title,
     tabs,
-    h("p", { class: "gd-chapter__label" }, shown.label),
-    steps.filter((s) => s.phase === chapterTab).map(stepCard),
-    chapterTab === current && next ? advanceBlock(list.find((c) => c.id === next)) : null,
-    chapterTab !== current ? h("p", { class: "gd-small" }, "Challenge précédent : ses étapes rapportent toujours tous leurs points.") : null,
+    dossier({
+      index: index + 1,
+      total: list.length,
+      label: shown.label,
+      steps: steps.filter((s) => s.phase === chapterTab),
+      extra: chapterTab === current && next ? advanceBlock(list.find((c) => c.id === next)) : null,
+    }),
+    chapterTab !== current ? h("p", { class: "gd-hand" }, "Challenge précédent : ses étapes rapportent toujours tous leurs points.") : null,
   );
 }
 
@@ -571,7 +802,11 @@ let advanceArmedUntil = 0;
 let advancing = false;
 function advanceBlock(nextChapter) {
   const armed = advanceArmedUntil > Date.now();
-  const btn = h("button", { class: `gd-btn gd-btn--small${armed ? " gd-btn--armed" : ""}`, type: "button", disabled: advancing }, armed ? `Confirmer : ouvrir « ${nextChapter.label.split(" : ")[0]} »` : `Passer au challenge suivant`);
+  const btn = h(
+    "button",
+    { class: `gd-btn gd-btn--ghost${armed ? " gd-btn--armed" : ""}`, type: "button", disabled: advancing },
+    armed ? `Confirmer : ouvrir « ${phaseShort(nextChapter.label)} »` : "Passer au challenge suivant",
+  );
   btn.addEventListener("click", async () => {
     if (advanceArmedUntil <= Date.now()) {
       advanceArmedUntil = Date.now() + HINT_CONFIRM_MS;
@@ -593,6 +828,7 @@ function advanceBlock(nextChapter) {
   return h(
     "div",
     { class: "gd-advance" },
+    h("p", { class: "gd-advance__next" }, icon("lock", { size: 14 }), `Ensuite : ${phaseShort(nextChapter.label)}`),
     btn,
     h("p", { class: "gd-small" }, "Bloqués ? Ouvrez le challenge suivant : celui-ci reste ouvert et vous pourrez y revenir. Il s'ouvre aussi tout seul quand toutes ses étapes sont validées."),
   );
@@ -602,6 +838,7 @@ function renderAll(opts) {
   renderHeader();
   renderAgents();
   renderChat(opts);
+  renderReveal();
   renderSteps();
   renderTabs();
 }

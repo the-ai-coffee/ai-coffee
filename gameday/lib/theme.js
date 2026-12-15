@@ -1,7 +1,7 @@
 // Light/dark switch shared by the GameDay pages (team, host, public screen).
 // The theme lives on <html data-theme>, set before the first paint by
 // theme-boot.js; this module only reads, flips and remembers it.
-import { h } from "./dom.js";
+import { h, icon } from "./dom.js";
 
 export const THEME_KEY = "aic-gameday-theme";
 export const THEMES = Object.freeze(["dark", "light"]);
@@ -37,18 +37,23 @@ const toggles = new Set();
 
 function syncToggle(btn) {
   const dark = currentTheme() === "dark";
+  const label = dark ? "Passer au thème clair" : "Passer au thème sombre";
   btn.setAttribute("aria-pressed", String(!dark));
-  btn.textContent = dark ? "☀ Thème clair" : "☾ Thème sombre";
-  btn.title = dark ? "Passer au thème clair" : "Passer au thème sombre";
+  btn.setAttribute("aria-label", label);
+  btn.title = label;
+  // the icon shows the theme you switch to; « labelled » toggles also spell it out
+  btn.replaceChildren(icon(dark ? "sun" : "moon"), ...(btn.dataset.labelled ? [h("span", {}, dark ? "Thème clair" : "Thème sombre")] : []));
 }
 
 /**
- * A button that flips the theme. `floating` pins it in a corner of the page
- * (join, waiting and public screens); otherwise it sits in a toolbar.
+ * A round icon button that flips the theme. `floating` pins it in a corner of
+ * the page (join, waiting and public screens); otherwise it sits in a toolbar.
+ * `labelled` adds the words next to the icon (menus).
  * Every toggle on the page stays in sync, also across tabs.
  */
-export function themeToggle({ floating = false } = {}) {
-  const btn = h("button", { type: "button", class: `gd-theme${floating ? " gd-theme--floating" : ""}` });
+export function themeToggle({ floating = false, labelled = false } = {}) {
+  const btn = h("button", { type: "button", class: `gd-theme${floating ? " gd-theme--floating" : ""}${labelled ? " gd-theme--labelled" : ""}` });
+  if (labelled) btn.dataset.labelled = "1";
   btn.addEventListener("click", () => setTheme(currentTheme() === "dark" ? "light" : "dark"));
   prune();
   toggles.add(btn);
