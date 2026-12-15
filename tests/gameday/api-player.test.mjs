@@ -273,7 +273,7 @@ test("an agent that has not arrived yet stays a mystery: no id, name, role or co
   await host("start_phase", { phase: "c1" });
   let s = await teamState(pid);
   const mystery = s.agents[1];
-  assert.deepEqual(mystery, { id: "mystery-2", name: null, mystery: true, available: false, availableFrom: "boss", introduced: false, mutedUntil: null, typing: false });
+  assert.deepEqual(mystery, { id: "mystery-2", name: null, mystery: true, available: false, availableFrom: "boss", introduced: false, typing: false });
   assert.ok(!JSON.stringify(s.agents).toLowerCase().includes("nova"));
   assert.deepEqual([s.agents[0].name, s.agents[0].color, s.agents[0].mystery], ["Paul", "ink-2", undefined]);
   await host("start_phase", { phase: "boss" });

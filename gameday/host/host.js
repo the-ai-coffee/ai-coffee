@@ -64,7 +64,6 @@ const DONE = {
   unfreeze: "Classement dégelé",
   unlock: "Code donné à l'équipe",
   hint: "Coup de pouce publié",
-  mute: "Agent rendu muet",
   note: "Mot des animateurs publié",
   team_upsert: "Équipe enregistrée",
   team_delete: "Équipe supprimée",
@@ -232,7 +231,6 @@ function renderPacedBoard() {
             .filter(([id, u]) => u.code && !unlocked.includes(id))
             .map(([id, u]) => h("button", { class: "gd-btn gd-btn--small", onclick: () => act("unlock", { teamId: row.teamId, unlockId: id }) }, `Donner le code ${u.code}`)),
           open ? h("button", { class: "gd-btn gd-btn--small", onclick: () => act("hint", { teamId: row.teamId, stepId: open.id }) }, `Coup de pouce ${open.id}`) : null,
-          chaosSelect(row.teamId),
         ),
       ),
     );
@@ -299,7 +297,6 @@ function renderBoard() {
             .filter(([id, u]) => u.code && !unlocked.includes(id))
             .map(([id, u]) => h("button", { class: "gd-btn gd-btn--small", onclick: () => act("unlock", { teamId: row.teamId, unlockId: id }) }, `Donner le code ${u.code}`)),
           open ? h("button", { class: "gd-btn gd-btn--small", onclick: () => act("hint", { teamId: row.teamId, stepId: open.id }) }, `Coup de pouce ${open.id}`) : null,
-          chaosSelect(row.teamId),
         ),
       ),
     );
@@ -308,14 +305,6 @@ function renderBoard() {
     ? h("tr", { class: "gd-secret" }, h("td", {}, ""), h("td", {}, "Réponses"), h("td", {}, ""), steps.map((s) => h("td", { class: "gd-small" }, s.accept ? s.accept[0] : `ensemble ${s.set}`)), h("td", {}), h("td", {}))
     : null;
   replace(ui.board, h("h2", {}, st.frozen ? "Classement live (gelé pour les joueurs)" : "Classement live"), h("table", { class: "gd-table" }, h("thead", {}, head), h("tbody", {}, rows, answers)));
-}
-
-function chaosSelect(teamId) {
-  const sel = h("select", { class: "gd-select", style: "width:auto;min-height:36px", "aria-label": "Chaos : rendre un agent muet 3 minutes" }, h("option", { value: "" }, "Chaos…"), game.agents.map((a) => h("option", { value: a.id }, `Muet : ${a.name}`)));
-  sel.addEventListener("change", () => {
-    if (sel.value) act("mute", { teamId, agent: sel.value });
-  });
-  return sel;
 }
 
 // ---------- side panels ----------

@@ -76,7 +76,7 @@ Le roster des inscrits **n'est jamais commité** : il se saisit dans le dashboar
 | 20:00 | Accueil | salle principale | partager l'écran public, faire rejoindre `/gameday/?g=07`, ajuster les équipes |
 | 20:14 | Prise en main (sans chrono, 100 pts) | salle principale | l'écran d'enquête s'ouvre pour tous ; chaque équipe demande « Qui es-tu ? » à Léa et saisit son mot de passe ; l'indice est gratuit. La phase se termine seule quand chaque équipe a validé. Une équipe sans ✓ a un souci de connexion, la dépanner d'abord |
 | ~20:15 | Enquête : Échauffement, Challenges 1 à 4, Boss final, chaque équipe à son rythme | ouvrir les salles de sous-groupe | rappeler « Qui es-tu ? » ; surveiller la colonne « Challenge » et « à aider » (6 min sans étape) ; « Donner le code » si une équipe le réclame ; passer dans les salles des équipes en retard |
-| ~21:50 | (gel du classement) | salles | le classement se gèle seul ; option Chaos sur l'équipe en tête |
+| ~21:50 | (gel du classement) | salles | le classement se gèle seul |
 | ~22:05 | Présentations et vote | salle principale | — |
 | ~22:17 | Podium | salle principale | « Dégeler le classement », puis exporter |
 
@@ -86,7 +86,7 @@ Les joueurs sont en salle de sous-groupe et ne voient pas l'écran partagé : le
 
 **Conversations** : le panneau principal suit l'équipe la plus active, tous agents confondus (« Mike → Paul » indique à qui parle le joueur) ; choisir une équipe ou un seul agent dans les menus.
 
-**Boutons utiles** : Pause / Reprendre (le chrono s'arrête vraiment), +2 min / −1 min, « Coup de pouce » (publie l'indice de l'étape ouverte dans le chat de l'équipe, signé « Animateurs »), Chaos (agent muet 3 min pour une équipe), Mode projection (masque réponses et boutons avant de partager le dashboard).
+**Boutons utiles** : Pause / Reprendre (le chrono s'arrête vraiment), +2 min / −1 min, « Coup de pouce » (publie l'indice de l'étape ouverte dans le chat de l'équipe, signé « Animateurs »), Mode projection (masque réponses et boutons avant de partager le dashboard).
 
 ------
 
