@@ -1,10 +1,13 @@
-// GameDay host dashboard: phase control, teams, live board, help list,
-// conversations and cost. Reads host-state with the host key every 2 s.
+// GameDay host console (Café Licorne charter): phase control, team cards,
+// room progress, live board, help list, conversations and cost. Reads
+// host-state with the host key every 2 s. On a phone, four tabs split it.
 import { pacedLoop } from "../../quiz/lib/pacing.js";
 import { api } from "../lib/api.js";
 import { messageNode } from "../lib/chat.js";
 import { GAMEDAY_DELAYS, clockText } from "../lib/clock.js";
-import { errorText, h, replace, tokenColor } from "../lib/dom.js";
+import { cupLogo, errorText, h, icon, replace, teamPicto, tokenColor } from "../lib/dom.js";
+import { portrait } from "../lib/portraits.js";
+import { themeToggle } from "../lib/theme.js";
 
 const g = new URLSearchParams(location.search).get("g") ?? "07";
 const KEY_STORAGE = "aic-gameday-hostkey";
@@ -142,30 +145,37 @@ function renderHead() {
     if (phasePick.value && confirm(`Lancer « ${phaseOf(phasePick.value).label} » ?`)) act("start_phase", { phase: phasePick.value });
     phasePick.value = "";
   });
+  const title = st.phase ? (phaseOf(st.phase)?.selfPaced ? BLOCK_TITLE : phaseOf(st.phase)?.label) : "Avant la partie";
   replace(
     ui.head,
-    h("h1", { class: "gd-title", style: "margin:0" }, st.phase ? (phaseOf(st.phase)?.selfPaced ? BLOCK_TITLE : phaseOf(st.phase)?.label) : "Avant la partie"),
-    h("span", { class: "gd-muted" }, STATUS_LABEL[st.status] ?? st.status),
-    ui.clock,
+    h(
+      "div",
+      { class: "gd-brand" },
+      cupLogo(),
+      h("div", {}, h("p", { class: "gd-kicker" }, `${game.title} · GameDay`), h("h1", { class: "gd-brand__title" }, "Console animateur")),
+    ),
+    h("p", { class: "gd-host__phase" }, h("span", { class: `gd-stamp gd-stamp--${st.status === "running" ? "ok" : st.status === "paused" ? "honey" : "muted"}` }, STATUS_LABEL[st.status] ?? st.status), h("span", {}, title)),
+    h("p", { class: "gd-clock gd-clock--host", "aria-label": "Temps restant" }, h("span", { class: "gd-clock__label" }, "Chrono"), ui.clock),
     h(
       "div",
       { class: "gd-row-actions gd-controls" },
-      next ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("start_phase", { phase: next.id }) }, `${auto && st.status === "running" ? "Lancer maintenant" : "Lancer"} : ${next.label}`) : null,
-      st.status === "running" ? h("button", { class: "gd-btn", onclick: () => act("pause") }, "Pause") : null,
-      st.status === "paused" ? h("button", { class: "gd-btn", onclick: () => act("resume") }, "Reprendre") : null,
+      next ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("start_phase", { phase: next.id }) }, icon("play", { size: 16 }), `${auto && st.status === "running" ? "Lancer maintenant" : "Lancer"} : ${next.label}`) : null,
+      st.status === "running" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("pause") }, icon("pause", { size: 16 }), "Pause") : null,
+      st.status === "paused" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("resume") }, icon("play", { size: 16 }), "Reprendre") : null,
       st.status === "running" || st.status === "paused"
         ? [h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: 120 }) }, "+2 min"), h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: -60 }) }, "−1 min")]
         : null,
-      st.frozen ? h("button", { class: "gd-btn gd-btn--accent", onclick: () => act("unfreeze") }, "Dégeler le classement") : h("button", { class: "gd-btn", onclick: () => act("freeze") }, "Geler le classement"),
+      st.frozen ? h("button", { class: "gd-btn gd-btn--armed", onclick: () => act("unfreeze") }, "Dégeler le classement") : h("button", { class: "gd-btn", onclick: () => act("freeze") }, "Geler le classement"),
       phasePick,
       h(
         "button",
         { class: `gd-btn gd-btn--small${auto ? " gd-btn--armed" : ""}`, "aria-pressed": String(auto), title: "Une phase passe toute seule à la suivante à la fin de son chrono ; la prise en main, quand toutes les équipes ont validé", onclick: () => act("auto_advance", { on: !auto }) },
         auto ? "Enchaînement auto : activé" : "Enchaînement auto : désactivé",
       ),
+      h("button", { class: "gd-btn gd-btn--small", onclick: () => toggleProjection() }, projection ? "Quitter la projection" : "Mode projection"),
+      themeToggle(),
     ),
-    auto && next && st.status === "running" ? h("span", { class: "gd-small" }, `Ensuite : ${next.label}, automatiquement`) : null,
-    h("button", { class: "gd-btn gd-btn--small", onclick: () => toggleProjection() }, projection ? "Quitter la projection" : "Mode projection"),
+    auto && next && st.status === "running" ? h("p", { class: "gd-small gd-host__next" }, `Ensuite : ${next.label}, automatiquement`) : null,
     ui.status,
   );
   renderClock();
@@ -181,6 +191,123 @@ function toggleProjection() {
   projection = !projection;
   app.classList.toggle("gd-projection", projection);
   renderHead();
+}
+
+// ---------- team cards and room progress ----------
+
+// A team's state in one word: blocked (in the help list), ahead (first with
+// points) or playing. The word is always shown, never the colour alone.
+function teamStatus(teamId, rank, score) {
+  const help = data.toHelp.filter((x) => x.teamId === teamId);
+  if (help.length) return { word: help.some((x) => x.reason === "stuck") ? "Bloquée" : "Code manquant", kind: "ko" };
+  if (rank === 1 && score > 0) return { word: "En avance", kind: "ok" };
+  return { word: "En cours", kind: "honey" };
+}
+
+function blockSteps() {
+  const block = game.phases.filter((p) => p.selfPaced).map((p) => p.id);
+  return data.steps.filter((s) => block.includes(s.phase));
+}
+
+function renderCards() {
+  const all = blockSteps();
+  const teams = data.board.map((row) => {
+    const team = data.teams.find((t) => t.id === row.teamId);
+    const rec = data.records[row.teamId] ?? {};
+    const done = all.filter((s) => rec[s.id]?.status === "validated").length;
+    const chapter = team?.chapter ? phaseOf(team.chapter) : null;
+    const status = teamStatus(row.teamId, row.rank, row.score);
+    return h(
+      "li",
+      {},
+      h(
+        "button",
+        {
+          type: "button",
+          class: `gd-tcard${conv.team === row.teamId ? " gd-tcard--open" : ""}`,
+          style: `--team:${tokenColor(team?.color)}`,
+          title: "Voir ses conversations",
+          onclick: () => openTeam(row.teamId),
+        },
+        h("span", { class: "gd-tcard__rank" }, String(row.rank ?? "–")),
+        h("span", { class: "gd-tcard__name" }, teamPicto(team?.color), row.name),
+        h("span", { class: "gd-tcard__score" }, String(row.score)),
+        h("span", { class: "gd-bar-meter", role: "img", "aria-label": `${done} étapes sur ${all.length}` }, h("i", { style: `width:${all.length ? Math.round((done / all.length) * 100) : 0}%` })),
+        h("span", { class: "gd-tcard__where" }, chapter ? phaseShort(chapter.label) : `${done}/${all.length} étapes`),
+        h("span", { class: `gd-stamp gd-stamp--${status.kind}` }, status.word),
+      ),
+    );
+  });
+  replace(ui.cards, data.board.length ? h("ul", { class: "gd-tcards" }, teams) : h("p", { class: "gd-small" }, "Aucune équipe : créez-les dans l'onglet Équipes."));
+}
+
+const phaseShort = (label) => (label ?? "").split(" : ")[0];
+
+/** Share of the room's steps validated, chapter by chapter, as circular gauges. */
+function renderProgress() {
+  const chapters = game.phases.filter((p) => p.selfPaced);
+  const teams = data.teams.length;
+  if (!chapters.length || !teams) return void replace(ui.progress);
+  let done = 0;
+  let total = 0;
+  const gauges = chapters.map((c) => {
+    const steps = data.steps.filter((s) => s.phase === c.id);
+    const n = data.teams.reduce((a, t) => a + steps.filter((s) => data.records[t.id]?.[s.id]?.status === "validated").length, 0);
+    const max = steps.length * teams;
+    done += n;
+    total += max;
+    const pct = max ? Math.round((n / max) * 100) : 0;
+    return h(
+      "li",
+      { class: `gd-gauge${pct === 100 ? " gd-gauge--done" : pct ? " gd-gauge--live" : ""}`, style: `--p:${pct}` },
+      h("span", { class: "gd-gauge__ring" }, h("b", {}, `${pct} %`)),
+      h("span", { class: "gd-gauge__label" }, phaseTitle(c.label)),
+    );
+  });
+  replace(
+    ui.progress,
+    h("div", { class: "gd-panel__head" }, h("h2", {}, "Avancement de la salle"), h("span", { class: "gd-small" }, `${done} étapes validées sur ${total} · ${total ? Math.round((done / total) * 100) : 0} %`)),
+    h("ul", { class: "gd-gauges" }, gauges),
+  );
+}
+
+const phaseTitle = (label) => {
+  const parts = (label ?? "").split(" : ");
+  return parts.length > 1 ? parts.slice(1).join(" : ") : parts[0];
+};
+
+/** A team card opens that team's conversations. */
+function openTeam(teamId) {
+  conv = { team: teamId, agent: "*" };
+  ui.convTeam.value = teamId;
+  ui.convAgent.value = "*";
+  replace(ui.convBox, h("p", { class: "gd-small" }, "Chargement…"));
+  setPane("conv");
+  ui.conv.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  refresh();
+}
+
+// ---------- phone tabs ----------
+
+const PANES = [
+  ["teams", "Équipes", "users"],
+  ["conv", "Conversations", "chat"],
+  ["feed", "Événements", "star"],
+  ["tools", "Outils", "folder"],
+];
+let pane = "teams";
+
+function setPane(id) {
+  pane = id;
+  app.dataset.pane = id;
+  renderPaneTabs();
+}
+
+function renderPaneTabs() {
+  replace(
+    ui.paneTabs,
+    PANES.map(([id, label, ico]) => h("button", { type: "button", role: "tab", "aria-selected": String(pane === id), onclick: () => setPane(id) }, icon(ico, { size: 20 }), label)),
+  );
 }
 
 // ---------- board ----------
@@ -309,22 +436,23 @@ function renderBoard() {
 
 // ---------- side panels ----------
 
+const FEED_KIND = { validated: "Étape validée", chapter: "Challenge ouvert", llm_error: "Agent en panne", leak: "Fuite bloquée" };
+
 function renderFeed() {
   const items = [...data.events].reverse().slice(0, 15);
   replace(
     ui.feed,
-    h("h2", {}, "En direct"),
+    h("h2", {}, "Événements"),
     items.length
       ? h(
-          "ul",
-          { class: "gd-feed" },
+          "ol",
+          { class: "gd-timeline" },
           items.map((e) =>
             h(
               "li",
-              { class: e.type === "validated" ? "" : "gd-help" },
-              new Date(e.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
-              " · ",
-              e.type === "validated" || e.type === "chapter" ? e.text : `${teamName(e.teamId)} : ${e.text}${e.stepId ? ` (${e.stepId})` : ""}`,
+              { class: `gd-timeline__item gd-timeline__item--${e.type === "validated" || e.type === "chapter" ? e.type : "alert"}` },
+              h("p", { class: "gd-timeline__meta" }, new Date(e.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), " · ", FEED_KIND[e.type] ?? "À voir"),
+              h("p", { class: "gd-timeline__text" }, e.type === "validated" || e.type === "chapter" ? e.text : `${teamName(e.teamId)} : ${e.text}${e.stepId ? ` (${e.stepId})` : ""}`),
             ),
           ),
         )
@@ -588,7 +716,11 @@ function renderConversation() {
   const list = (data.conversation ?? []).map((m) => (all && m.kind === "user" ? { ...m, by: `${m.by ?? "?"} → ${names[m.agent] ?? m.agent}` } : m));
   const box = ui.convBox;
   const keep = { top: box.scrollTop, atBottom: box.scrollHeight - box.scrollTop - box.clientHeight < 40 };
-  replace(box, list.length ? list.map((m) => messageNode(m, document, names)) : h("p", { class: "gd-small" }, conv.team ? "Aucun message pour l'instant." : "Créez une équipe pour suivre ses conversations."));
+  const bubble = (m) => {
+    const node = messageNode(m, document, names);
+    return m.kind === "agent" || m.kind === "fallback" ? h("div", { class: "msg-row" }, portrait(m.agent, { size: 28 }), node) : node;
+  };
+  replace(box, list.length ? list.map(bubble) : h("p", { class: "gd-small" }, conv.team ? "Aucun message pour l'instant." : "Créez une équipe pour suivre ses conversations."));
   box.scrollTop = keep.atBottom ? box.scrollHeight : keep.top;
 }
 
@@ -627,6 +759,8 @@ async function refresh() {
     game.agents = data.agents ?? [];
     polledAt = Date.now();
     renderHead();
+    renderCards();
+    renderProgress();
     renderBoard();
     renderFeed();
     renderStats();
@@ -666,26 +800,34 @@ async function boot() {
   }
   Object.assign(ui, {
     head: h("header", { class: "gd-host__top" }),
-    clock: h("span", { class: "gd-clock", style: "margin-left:0" }),
+    clock: h("span", { class: "gd-clock__time" }),
     status: h("span", { class: "gd-error", role: "status" }),
-    board: h("section", { class: "gd-panel" }),
-    feed: h("section", { class: "gd-panel" }),
-    stats: h("section", { class: "gd-panel" }),
-    note: h("section", { class: "gd-panel gd-controls" }),
-    teams: h("section", { class: "gd-panel gd-controls" }),
-    conv: h("section", { class: "gd-panel gd-secret" }),
-    tools: h("section", { class: "gd-panel gd-controls" }),
+    cards: h("section", { class: "gd-host__cards", "data-pane": "teams", "aria-label": "Équipes" }),
+    progress: h("section", { class: "gd-panel", "data-pane": "teams" }),
+    paneTabs: h("nav", { class: "gd-tabs gd-tabs--host", role: "tablist", "aria-label": "Vues" }),
+    board: h("section", { class: "gd-panel", "data-pane": "teams" }),
+    feed: h("section", { class: "gd-panel", "data-pane": "feed" }),
+    stats: h("section", { class: "gd-panel", "data-pane": "tools" }),
+    note: h("section", { class: "gd-panel gd-controls", "data-pane": "feed" }),
+    teams: h("section", { class: "gd-panel gd-controls", "data-pane": "tools" }),
+    conv: h("section", { class: "gd-panel gd-secret", "data-pane": "conv" }),
+    tools: h("section", { class: "gd-panel gd-controls", "data-pane": "tools" }),
   });
   buildNote();
   buildConversation();
   renderTools();
   // main column: conversations then teams; side column: note, live feed, cost
+  // cards and room progress first; then conversations and teams, with the
+  // note, live feed and cost on the side; end-of-game tools last
+  app.dataset.pane = pane;
+  renderPaneTabs();
   replace(
     app,
     ui.head,
-    ui.board,
-    h("div", { class: "gd-host__main" }, h("div", { class: "gd-host__col" }, ui.conv, ui.teams), h("div", { class: "gd-host__col" }, ui.note, ui.feed, ui.stats)),
+    ui.cards,
+    h("div", { class: "gd-host__main" }, h("div", { class: "gd-host__col" }, ui.progress, ui.board, ui.conv, ui.teams), h("div", { class: "gd-host__col" }, ui.feed, ui.note, ui.stats)),
     ui.tools,
+    ui.paneTabs,
   );
   loop = pacedLoop({
     role: "host",
