@@ -32,19 +32,19 @@ test("sends the DeepSeek body and returns text and usage", async () => {
   const body = calls[0].body;
   assert.equal(body.model, "deepseek-flash");
   assert.deepEqual(body.response_format, { type: "json_object" });
-  assert.equal(body.reasoning_effort, "low");
-  assert.equal(body.thinking, undefined);
+  assert.deepEqual(body.thinking, { type: "disabled" }, "thinking off by default: fast replies");
+  assert.equal(body.reasoning_effort, undefined);
   assert.equal(body.user_id, "team-a");
   assert.equal(body.max_tokens, 800);
   assert.equal(body.stream, false);
   assert.deepEqual(body.messages, [{ role: "system", content: "SYS" }, { role: "user", content: "Mike : Bonjour" }]);
 });
 
-test("reasoning none disables thinking", async () => {
+test("reasoning low turns thinking on with a low effort", async () => {
   const { calls, fetch } = recorder([ok("{}")]);
-  await createDeepSeek({ apiKey: "k", fetch, reasoning: "none" }).complete(input);
-  assert.deepEqual(calls[0].body.thinking, { type: "disabled" });
-  assert.equal(calls[0].body.reasoning_effort, undefined);
+  await createDeepSeek({ apiKey: "k", fetch, reasoning: "low" }).complete(input);
+  assert.equal(calls[0].body.reasoning_effort, "low");
+  assert.equal(calls[0].body.thinking, undefined);
 });
 
 test("retries once on 503 then succeeds", async () => {

@@ -36,23 +36,22 @@ test("an agent answers and teammates see it on their next poll", async () => {
   assert.deepEqual(s.messages.map((m) => [m.kind, m.by, m.text]), [["user", "Mike", "Bonsoir Paul"], ["agent", null, "Soupir."]]);
 });
 
-test("Qui es-tu marks the agent as introduced", async () => {
-  const { send, mike, teamState, clock } = await play();
-  await send(mike.pid, "Bonjour");
+test("the first message, whatever it says, reveals the agent's role", async () => {
+  const { send, mike, teamState } = await play();
   assert.equal((await teamState(mike.pid)).agents[0].introduced, false);
-  clock.advance(5000);
-  await send(mike.pid, "Et toi, qui es-tu ?");
+  assert.equal((await teamState(mike.pid)).agents[0].role, undefined);
+  await send(mike.pid, "Bonjour");
   const paul = (await teamState(mike.pid)).agents[0];
   assert.equal(paul.introduced, true);
   assert.equal(paul.role, "Comptable");
 });
 
-test("a typed « Tu es qui ? » reveals the role like the button", async () => {
-  const { send, mike, teamState } = await play();
-  await send(mike.pid, "Salut, tu es qui toi ?");
-  const paul = (await teamState(mike.pid)).agents[0];
-  assert.equal(paul.introduced, true);
-  assert.equal(paul.role, "Comptable");
+test("the message route returns the question with the reply, in order", async () => {
+  const { send, mike } = await play();
+  const r = await send(mike.pid, "Bonjour");
+  assert.equal(r.body.asked.kind, "user");
+  assert.equal(r.body.asked.text, "Bonjour");
+  assert.ok(r.body.asked.id < r.body.message.id);
 });
 
 test("the intro button sends a default question", async () => {

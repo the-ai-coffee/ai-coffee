@@ -43,7 +43,7 @@ export function createDeepSeek({
   apiKey,
   fetch: fetchImpl = globalThis.fetch,
   model = DEFAULT_MODEL,
-  reasoning = "low",
+  reasoning = "none", // "low" turns DeepSeek's thinking on: better reasoning, seconds slower
   timeoutMs = 15000,
   minAttemptMs = 3000,
 }) {

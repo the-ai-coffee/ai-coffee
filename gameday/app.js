@@ -52,6 +52,7 @@ let chapterTab = null; // chapter shown in the steps panel (self-paced block)
 let lastChapter = null; // the team's current chapter at the previous poll
 let sendBlockedUntil = 0;
 let sending = false;
+let sendingTo = null; // agent the pending message goes to: its « écrit… » shows at once
 const conversations = new Map(); // agent → Map(id → message)
 const unread = new Map(); // agent → count
 const stepErrors = new Map(); // stepId → text
@@ -297,7 +298,7 @@ function buildGameView() {
     ui.phase,
     ui.score,
     ui.clock,
-    h("div", { class: "gd-bar__theme", style: "display:flex;gap:0.4rem" }, soundToggle(), themeToggle()),
+    h("div", { class: "gd-bar__theme" }, soundToggle(), themeToggle()),
     h("div", { class: "gd-menu" }, ui.menuBtn, ui.menu),
   );
   replace(app, bar, ui.note, ui.layout, ui.tabs);
@@ -556,14 +557,17 @@ function renderCompose() {
     ),
     a ? h("p", { class: "gd-chat__count" }, `${count} message${count > 1 ? "s" : ""} de l'équipe`) : null,
   );
-  if (a?.typing) replace(ui.typing, portrait(a.id, { size: 32 }), h("p", { class: "gd-typing__bubble" }, `${a.name} écrit`, h("span", { class: "gd-dots" }, h("i"), h("i"), h("i"))));
+  if (a?.typing || (a && sending && sendingTo === a.id)) replace(ui.typing, portrait(a.id, { size: 32 }), h("p", { class: "gd-typing__bubble" }, `${a.name} écrit`, h("span", { class: "gd-dots" }, h("i"), h("i"), h("i"))));
   else replace(ui.typing);
   const open = ts.state.status === "running" && a?.available;
   const waitMs = sendBlockedUntil - Date.now();
   ui.send.disabled = !open || sending || waitMs > 0;
   ui.input.disabled = !open;
   ui.input.placeholder = a ? `Écrire à ${a.name}…` : "Écrivez à l'agent…";
-  replace(ui.send, sending ? "Envoi…" : waitMs > 0 ? `Envoyer (${Math.ceil(waitMs / 1000)} s)` : "Envoyer", sending || waitMs > 0 ? null : icon("send", { size: 16 }));
+  // always an icon: on a phone the button shows the icon only (gameday.css)
+  const label = sending ? "Envoi…" : waitMs > 0 ? `Envoyer (${Math.ceil(waitMs / 1000)} s)` : "Envoyer";
+  ui.send.setAttribute("aria-label", label);
+  replace(ui.send, label, icon(waitMs > 0 && !sending ? "clock" : "send", { size: 16 }));
   const asked = a && (a.introduced || [...(conversations.get(a.id)?.values() ?? [])].some((m) => m.kind === "user"));
   replace(ui.quick, open && !asked ? h("button", { class: "gd-btn gd-btn--chip", type: "button", disabled: sending || waitMs > 0, onclick: () => sendMessage(INTRO_TEXT, true) }, INTRO_TEXT) : null);
 }
@@ -607,6 +611,9 @@ function stepCard(s) {
         const value = input.value.trim();
         if (!value) return;
         button.disabled = true;
+        // instant feedback: the check takes a server round trip
+        button.textContent = "Vérification…";
+        input.readOnly = true;
         try {
           const r = await api.answer(g, me.pid, s.id, value);
           const shown = value.length > 40 ? `${value.slice(0, 40)}…` : value;
@@ -878,25 +885,53 @@ function teammateValidated(before, after) {
   return after.some((s) => s.status === "validated" && was.has(s.id) && was.get(s.id) !== "validated" && stepFlash.get(s.id)?.kind !== "right");
 }
 
+// The question shows at once, before the server answers: the agent's reply
+// takes seconds and a chat that shows nothing meanwhile feels frozen. "~"
+// sorts after every real id, so the local bubble stays last until replaced.
+let localSeq = 0;
+function dropLocal(agent, id) {
+  conversations.get(agent)?.delete(id);
+  if (shownIds.has(id)) {
+    // rebuild the list: the local bubble goes, the stored pair takes its place
+    shownIds.clear();
+    replace(ui.msgs);
+  }
+}
+
 async function sendMessage(text, intro) {
   const value = text.trim();
   if (!selected || sending || (!value && !intro)) return;
+  const agent = selected;
+  const localId = `${agent}/~local-${++localSeq}`;
   sending = true;
+  sendingTo = agent;
   ui.chatError.textContent = "";
-  renderChat();
+  absorbLocal({ id: localId, kind: "user", agent, by: me.prenom, text: value || INTRO_TEXT, table: null, at: new Date().toISOString() });
+  if (!intro) ui.input.value = "";
+  renderChat({ scroll: true });
   try {
-    const { message } = await api.message(g, me.pid, selected, value, intro);
-    absorb([message]);
-    if (!intro) ui.input.value = "";
+    const { message, asked } = await api.message(g, me.pid, agent, value, intro);
+    dropLocal(agent, localId);
+    absorb(asked ? [asked, message] : [message]);
     sendBlockedUntil = Date.now() + 5000;
   } catch (err) {
+    dropLocal(agent, localId);
+    if (!intro && !ui.input.value) ui.input.value = value; // give the text back to retry
     ui.chatError.textContent = errorText(err);
     if (err.code === "slow_down") sendBlockedUntil = Date.now() + (err.retryInMs ?? 5000);
   } finally {
     sending = false;
+    sendingTo = null;
     renderChat({ scroll: true });
     loop?.wake();
   }
+}
+
+/** Adds the player's own pending question to the chat, without an unread count. */
+function absorbLocal(m) {
+  const conv = conversations.get(m.agent) ?? new Map();
+  conv.set(m.id, m);
+  conversations.set(m.agent, conv);
 }
 
 function startGame() {

@@ -70,25 +70,3 @@ test("parseAgentOutput cuts long replies and drops a non-object table", () => {
   assert.equal(parseAgentOutput(JSON.stringify({ reply: "x", table: ["a"] })).table, null);
   assert.equal(parseAgentOutput(JSON.stringify({ reply: "x", table: "journal" })).table, null);
 });
-
-test("asksIntro recognises the usual ways of asking who an agent is", async () => {
-  const { asksIntro } = await import("../../netlify/lib/gameday/prompts.mjs");
-  for (const text of [
-    "Qui es-tu ?",
-    "qui est tu",
-    "Qui êtes-vous ?",
-    "Et toi, tu es qui ?",
-    "t'es qui toi",
-    "Présente-toi stp",
-    "Peux-tu te présenter ?",
-    "Quel est ton rôle ici ?",
-    "C'est quoi ton job ?",
-    "Que fais-tu au café ?",
-    "Tu fais quoi ?",
-  ]) {
-    assert.equal(asksIntro(text), true, text);
-  }
-  for (const text of ["Qui a envoyé le message ?", "Où est Nova ?", "Donne-moi le code", "", null]) {
-    assert.equal(asksIntro(text), false, String(text));
-  }
-});
