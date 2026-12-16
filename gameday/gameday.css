@@ -166,8 +166,11 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   min-height: 44px; padding: 0 1.1rem; border-radius: 12px;
   border: 1px solid var(--gd-line-2); background: transparent; color: var(--gd-text);
   font-weight: 600; font-size: 0.95rem; white-space: nowrap;
-  transition: background-color 0.15s, border-color 0.15s, filter 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, filter 0.15s, transform 0.08s;
+  touch-action: manipulation; /* no double-tap zoom wait on phones */
 }
+/* a press shows at once, before the server answers */
+.gd-btn:not(:disabled):active, .gd-agent:not(:disabled):active, .gd-tabs button:active { transform: scale(0.96); }
 .gd-btn:not(:disabled):hover { background: var(--gd-action-soft); border-color: var(--gd-action-line); }
 .gd-btn--primary { background: var(--gd-action); border-color: var(--gd-action); color: var(--gd-action-ink); }
 .gd-btn--primary:not(:disabled):hover { background: var(--gd-action); border-color: var(--gd-action); filter: brightness(1.08); }
@@ -224,6 +227,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .gd-portrait svg { display: block; width: 100%; height: 100%; }
 
 /* ---------- theme switch ---------- */
+.gd-bar__theme { display: flex; gap: 0.4rem; } /* sound + theme toggles; hidden on phones, where the menu has them */
 .gd-theme { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--gd-line-2); background: var(--gd-surface); color: var(--gd-text); }
 .gd-theme:hover { background: var(--gd-action-soft); }
 .gd-theme--labelled { border-radius: 12px; padding: 0 0.9rem; width: 100%; justify-content: flex-start; font-weight: 600; }
@@ -486,7 +490,7 @@ body:has(.gd-screen) .gd-theme--floating:hover, body:has(.gd-screen) .gd-theme--
   .gd-chat__count, .gd-keys { display: none; }
   .gd-msgs { padding: 1rem; }
   .gd-chat__foot { padding: 0.6rem 0.9rem; }
-  .gd-compose .gd-btn { width: 44px; padding: 0; border-radius: 50%; background: var(--gd-agent); border-color: var(--gd-agent); color: #11302f; font-size: 0; gap: 0; }
+  .gd-compose .gd-btn { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: var(--gd-agent); border-color: var(--gd-agent); color: #11302f; font-size: 0; gap: 0; }
   .gd-compose .gd-btn .gd-icon { width: 20px; height: 20px; }
   .msg, .msg-row { max-width: 92%; }
   .gd-steps { max-height: none; padding: 1.5rem 1rem 2rem; background: none; }
