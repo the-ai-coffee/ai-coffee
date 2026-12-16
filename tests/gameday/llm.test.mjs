@@ -31,7 +31,7 @@ test("sends the DeepSeek body and returns text and usage", async () => {
   assert.equal(calls[0].init.headers.authorization, "Bearer k");
   const body = calls[0].body;
   assert.equal(body.model, "deepseek-flash");
-  assert.deepEqual(body.response_format, { type: "json_object" });
+  assert.equal(body.response_format, undefined, "no JSON mode: it blanks wrapped JSON");
   assert.deepEqual(body.thinking, { type: "disabled" }, "thinking off by default: fast replies");
   assert.equal(body.reasoning_effort, undefined);
   assert.equal(body.user_id, "team-a");
