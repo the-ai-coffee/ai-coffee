@@ -10,7 +10,7 @@ import { buildBoard } from "./board.mjs";
 import { leakedStep } from "./guard.mjs";
 import { activeUnlocks, agentAvailable, detectUnlockCode, knowledgeFor } from "./knowledge.mjs";
 import { LlmError, usageUsd } from "./llm.mjs";
-import { HISTORY_LIMIT, asksIntro, buildPrompt, parseAgentOutput } from "./prompts.mjs";
+import { HISTORY_LIMIT, buildPrompt, parseAgentOutput } from "./prompts.mjs";
 import { LOCK_MS, checkAnswer, hintCost, playableSteps, teamScore } from "./steps.mjs";
 import { blockDurationSec, blockOf, chapterOpening, freezeDueAt, teamView } from "./stages.mjs";
 import { renderTable } from "./tables.mjs";
@@ -377,16 +377,16 @@ export function createApi({
 
   const readCost = async (g) => ({ ...EMPTY_COST, ...((await getJSON(k.cost(g))) ?? {}) });
 
-  /** Adds one call's usage to the game's running cost (conditional write). */
-  const addCost = (g, usage) =>
+  /** Adds the usage of one request's LLM calls to the game's running cost (conditional write). */
+  const addCost = (g, usages) =>
     update(
       k.cost(g),
       (c) => ({
-        calls: c.calls + 1,
-        hitTokens: c.hitTokens + usage.hit,
-        missTokens: c.missTokens + usage.miss,
-        outputTokens: c.outputTokens + usage.out,
-        usd: c.usd + usageUsd(usage, llm?.model),
+        calls: c.calls + usages.length,
+        hitTokens: c.hitTokens + usages.reduce((n, u) => n + u.hit, 0),
+        missTokens: c.missTokens + usages.reduce((n, u) => n + u.miss, 0),
+        outputTokens: c.outputTokens + usages.reduce((n, u) => n + u.out, 0),
+        usd: c.usd + usages.reduce((n, u) => n + usageUsd(u, llm?.model), 0),
       }),
       EMPTY_COST,
     );
@@ -733,10 +733,10 @@ export function createApi({
       const body = await readBody(req);
       const player = await requirePlayer(g, body.pid);
       const t = player.teamId;
-      const state = await readState(g, game);
+      const [state, flags] = await Promise.all([readState(g, game), getJSON(k.flags(g, t))]);
       const phase = game.phases.find((p) => p.id === state.phase);
       if (!phase?.scored || !isOpen(state, now())) throw new HttpError(409, "phase_closed");
-      const view = teamView(game, state, await getJSON(k.flags(g, t)));
+      const view = teamView(game, state, flags);
       const step = game.steps.find((s) => s.id === body.stepId);
       if (!step) throw new HttpError(404, "unknown_step");
       if (typeof body.value !== "string" || body.value.length > MAX_ANSWER) throw new HttpError(400, "invalid_value");
@@ -774,14 +774,16 @@ export function createApi({
           continue; // re-read and decide again
         }
         if (out.result === "validated") {
+          // the event, the board and the next chapter are independent: write them together
           const team = await getJSON(k.team(g, t));
-          await addEvent(g, { type: "validated", teamId: t, stepId: step.id, points: step.points, text: `${team?.name ?? "Une équipe"} valide une étape (+${step.points})` });
-          await refreshBoard(g, game);
-          // the whole chapter done: the next one opens on its own
           const done = { ...records, [step.id]: out.record };
-          if (view.next && step.phase === view.phase && game.steps.filter((s) => s.phase === view.phase).every((s) => done[s.id]?.status === "validated")) {
-            await openChapter(g, game, t, state, view.next, team?.name);
-          }
+          const chapterDone = view.next && step.phase === view.phase && game.steps.filter((s) => s.phase === view.phase).every((s) => done[s.id]?.status === "validated");
+          await Promise.all([
+            addEvent(g, { type: "validated", teamId: t, stepId: step.id, points: step.points, text: `${team?.name ?? "Une équipe"} valide une étape (+${step.points})` }),
+            refreshBoard(g, game),
+            // the whole chapter done: the next one opens on its own
+            chapterDone ? openChapter(g, game, t, state, view.next, team?.name) : null,
+          ]);
         }
         return respond();
       }
@@ -843,68 +845,81 @@ export function createApi({
       const t = player.teamId;
       const agent = game.agents.includes(body.agent) ? content.agent(body.agent) : null;
       if (!agent) throw new HttpError(404, "unknown_agent");
-      const state = await readState(g, game);
+      // Every blob round trip adds to the wait before the agent answers:
+      // independent reads and writes go out together.
+      const rateKey = k.rate(g, player.pid);
+      const [state, storedFlags, rate] = await Promise.all([
+        readState(g, game),
+        getJSON(k.flags(g, t)),
+        store.getWithMetadata(rateKey, { type: "json" }),
+      ]);
       const nowMs = now();
       if (!isOpen(state, nowMs)) throw new HttpError(409, "phase_closed");
       // the team's own position: chapter, its clock for timed unlocks, its quota
-      const view = teamView(game, state, await getJSON(k.flags(g, t)));
+      const view = teamView(game, state, storedFlags);
       if (!agentAvailable(game, agent, view.phase)) throw new HttpError(403, "agent_unavailable");
-      const quota = await store.list({ prefix: k.counts(g, t, view.phase) });
-      if (quota.blobs.length >= PHASE_QUOTA) throw new HttpError(429, "phase_quota");
 
       // Rate limit: one message per player every 5 s, with a conditional
       // write so parallel requests cannot both pass.
-      const rateKey = k.rate(g, player.pid);
-      const rate = await store.getWithMetadata(rateKey, { type: "json" });
       const lastAt = rate?.data?.lastAt ?? 0;
       if (nowMs - lastAt < RATE_MS) {
         throw Object.assign(new HttpError(429, "slow_down"), { extra: { retryInMs: RATE_MS - (nowMs - lastAt) } });
       }
-      const claimed = await store.setJSON(rateKey, { lastAt: nowMs }, rate ? { onlyIfMatch: rate.etag } : { onlyIfNew: true });
+      const [quota, claimed] = await Promise.all([
+        store.list({ prefix: k.counts(g, t, view.phase) }),
+        store.setJSON(rateKey, { lastAt: nowMs }, rate ? { onlyIfMatch: rate.etag } : { onlyIfNew: true }),
+      ]);
       if (!claimed.modified) throw Object.assign(new HttpError(429, "slow_down"), { extra: { retryInMs: RATE_MS } });
       const rollbackRate = () => store.setJSON(rateKey, { lastAt }, { onlyIfMatch: claimed.etag });
-
-      const asked = await writeMessage(g, t, { kind: "user", agent: agent.id, by: player.prenom, text }, nowMs);
-
-      // Flags: introduction, and an unlock code written to the agent that needs it.
-      const code = detectUnlockCode(game, text);
-      const codeForAgent = code && agent.knowledge.some((item) => item.when?.unlock === code) ? code : null;
-      const wantsIntro = intro || asksIntro(text);
-      let flags = EMPTY_FLAGS;
-      if (wantsIntro || codeForAgent) {
-        flags = await update(
-          k.flags(g, t),
-          (f) => {
-            const introduced = wantsIntro && !f.introduced.includes(agent.id) ? [...f.introduced, agent.id] : f.introduced;
-            const unlocks = codeForAgent && !f.unlocks.includes(codeForAgent) ? [...f.unlocks, codeForAgent] : f.unlocks;
-            return introduced === f.introduced && unlocks === f.unlocks ? null : { ...f, introduced, unlocks };
-          },
-          EMPTY_FLAGS,
-        );
-      } else {
-        flags = (await getJSON(k.flags(g, t))) ?? EMPTY_FLAGS;
+      if (quota.blobs.length >= PHASE_QUOTA) {
+        await rollbackRate();
+        throw new HttpError(429, "phase_quota");
       }
 
+      // Flags: any message introduces the agent (its role shows on the team
+      // screen after the first exchange), and an unlock code written to the
+      // agent that needs it unlocks its knowledge.
+      const code = detectUnlockCode(game, text);
+      const codeForAgent = code && agent.knowledge.some((item) => item.when?.unlock === code) ? code : null;
+      const needsFlags = !(storedFlags?.introduced ?? []).includes(agent.id) || (codeForAgent && !(storedFlags?.unlocks ?? []).includes(codeForAgent));
       const typingKey = k.typing(g, t, agent.id);
-      await store.setJSON(typingKey, { until: nowMs + TYPING_MS });
+      let typingCleared = false;
+      const [asked, flags, records, fetched] = await Promise.all([
+        writeMessage(g, t, { kind: "user", agent: agent.id, by: player.prenom, text }, nowMs),
+        needsFlags
+          ? update(
+              k.flags(g, t),
+              (f) => {
+                const introduced = f.introduced.includes(agent.id) ? f.introduced : [...f.introduced, agent.id];
+                const unlocks = codeForAgent && !f.unlocks.includes(codeForAgent) ? [...f.unlocks, codeForAgent] : f.unlocks;
+                return introduced === f.introduced && unlocks === f.unlocks ? null : { ...f, introduced, unlocks };
+              },
+              EMPTY_FLAGS,
+            )
+          : Promise.resolve(storedFlags ?? EMPTY_FLAGS),
+        readRecords(g, t),
+        // the last keys are enough: buildPrompt keeps 20 turns once hints are dropped
+        store.list({ prefix: k.agentMsgs(g, t, agent.id) }).then(({ blobs }) =>
+          Promise.all(blobs.map((b) => b.key).sort().slice(-(HISTORY_LIMIT + 10)).map(getJSON)),
+        ),
+        store.setJSON(typingKey, { until: nowMs + TYPING_MS }),
+      ]);
       try {
-        const records = await readRecords(g, t);
         const unlocks = activeUnlocks({ game, flags, records, state: view, nowMs });
         const knowledge = knowledgeFor({ agent, unlocks, records });
-        // the last keys are enough: buildPrompt keeps 20 turns once hints are dropped
-        const { blobs } = await store.list({ prefix: k.agentMsgs(g, t, agent.id) });
-        const recent = blobs.map((b) => b.key).sort().slice(-(HISTORY_LIMIT + 10));
-        const history = (await Promise.all(recent.map(getJSON))).filter(Boolean);
+        // the question was written in parallel: add it if the listing missed it
+        const history = [...fetched.filter((m) => m && m.id !== asked.id), asked].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
         const prompt = buildPrompt({ game, agent, knowledge, history });
 
         let parsed = null;
         let failure = null;
+        const usages = [];
         for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
           const budgetMs = llmEndAt - llmClock();
           if (attempt > 0 && budgetMs < LLM_MIN_CALL_MS) break; // keep failure = "invalid_json"
           try {
             const out = await llm.complete({ ...prompt, maxTokens: MAX_TOKENS, userId: await opaqueId(g, t), budgetMs });
-            await addCost(g, out.usage);
+            usages.push(out.usage);
             parsed = parseAgentOutput(out.text);
             if (!parsed) failure = "invalid_json";
           } catch (err) {
@@ -918,8 +933,7 @@ export function createApi({
         let reply;
         if (!parsed) {
           console.warn("[gameday-api] llm", failure);
-          await addEvent(g, { type: "llm_error", teamId: t, agent: agent.id, text: `${agent.name} : ${failure}` });
-          await rollbackRate();
+          await Promise.all([addEvent(g, { type: "llm_error", teamId: t, agent: agent.id, text: `${agent.name} : ${failure}` }), rollbackRate()]);
           reply = { kind: "fallback", agent: agent.id, text: fallbackText() };
         } else {
           // Earlier steps stay unguarded even while catch-up is open: gated
@@ -934,12 +948,18 @@ export function createApi({
             reply = { kind: "agent", agent: agent.id, text: parsed.reply, table: renderTable(game, knowledge.datasets, parsed.table) };
           }
         }
-        // strictly after the question, so the pair keeps its order even within one millisecond
-        const stored = await writeMessage(g, t, reply, Math.max(now(), Date.parse(asked.at) + 1));
-        await store.setJSON(k.count(g, t, view.phase, keySuffix(now())), {});
-        return { message: publicMessage(stored) };
+        typingCleared = true;
+        const [stored] = await Promise.all([
+          // strictly after the question, so the pair keeps its order even within one millisecond
+          writeMessage(g, t, reply, Math.max(now(), Date.parse(asked.at) + 1)),
+          store.setJSON(k.count(g, t, view.phase, keySuffix(now())), {}),
+          usages.length ? addCost(g, usages) : null,
+          store.delete(typingKey),
+        ]);
+        // the question too, so the sender's screen shows the pair at once
+        return { message: publicMessage(stored), asked: publicMessage(asked) };
       } finally {
-        await store.delete(typingKey);
+        if (!typingCleared) await store.delete(typingKey);
       }
     },
 

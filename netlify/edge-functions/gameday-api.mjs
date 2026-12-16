@@ -17,7 +17,8 @@ export default async (req) => {
       : createDeepSeek({
           apiKey: Netlify.env.get("DEEPSEEK_API_KEY")?.trim(),
           model: Netlify.env.get("GAMEDAY_MODEL")?.trim() || DEFAULT_MODEL,
-          reasoning: Netlify.env.get("GAMEDAY_REASONING") === "none" ? "none" : "low",
+          // thinking off by default: it cost seconds per reply in play tests
+          reasoning: Netlify.env.get("GAMEDAY_REASONING") === "low" ? "low" : "none",
         });
   const api = createApi({
     store: getStore({ name: "gameday", consistency: "strong" }),

@@ -5,30 +5,6 @@
 
 export const HISTORY_LIMIT = 20;
 
-// Ways of asking an agent who it is, matched on a folded form of the message
-// (lowercase, no accents, punctuation as spaces). Any of them reveals the
-// agent's role on the team screen, like the « Qui es-tu ? » button.
-const INTRO_PATTERNS = [
-  /\bqui (?:es|est|et|e|etes) (?:tu|vous)\b/, // qui es-tu, qui est-tu, qui êtes-vous
-  /\b(?:tu es|t es|tes|vous etes) qui\b/, // tu es qui, t'es qui
-  /\bpresente[sz]? (?:toi|vous)\b/, // présente-toi, présentez-vous
-  /\b(?:te|vous) presenter\b/, // peux-tu te présenter
-  /\b(?:ton|votre|ta|vos) (?:role|job|metier|travail|fonction|poste|mission)s?\b/, // quel est ton rôle
-  /\bque (?:fais tu|faites vous)\b/, // que fais-tu
-  /\b(?:tu fais|vous faites) quoi\b/,
-];
-
-/** True when a player message asks the agent to introduce itself. */
-export function asksIntro(text) {
-  if (typeof text !== "string") return false;
-  const folded = text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-  return INTRO_PATTERNS.some((re) => re.test(folded));
-}
 export const REPLY_MAX = 1200;
 
 export const COMMON_RULES = [
