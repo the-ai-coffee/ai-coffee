@@ -109,14 +109,14 @@ test("fallback on timeout", async () => {
 });
 
 test("fallback on invalid JSON after one retry", async () => {
-  const { send, mike, seen } = await play(() => "pas du json");
+  const { send, mike, seen } = await play(() => '{"pas du json');
   const r = await send(mike.pid, "Bonjour");
   assert.equal(r.body.message.kind, "fallback");
   assert.equal(seen.length, 2);
 });
 
 test("invalid JSON then a good reply: the retry is used", async () => {
-  const { send, mike } = await play((_, n) => (n === 1 ? "pas du json" : '{"reply":"Bon."}'));
+  const { send, mike } = await play((_, n) => (n === 1 ? '{"pas du json' : '{"reply":"Bon."}'));
   assert.equal((await send(mike.pid, "Bonjour")).body.message.text, "Bon.");
 });
 
@@ -201,7 +201,7 @@ test("the LLM gets a shrinking time budget and no re-call once it is spent", asy
   const llm = createFakeLlm(async (input) => {
     seen.push(input.budgetMs);
     real += 20_000; // a slow, invalid answer
-    return "pas du JSON";
+    return '{"reply": "coupé';
   });
   const env = setup({ llm, llmClock: () => real, llmBudgetMs: 28_000 });
   await env.withTeams();

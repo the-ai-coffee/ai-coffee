@@ -131,7 +131,7 @@ Défense en profondeur : avant d'enregistrer une réponse d'agent, le serveur ch
 
 - Interface neutre `complete({ system, messages, maxTokens }) → { text, usage }`, avec **deux adaptateurs** : `deepseek` (production) et `fake` (réponses scriptées pour les tests, le développement local et la simulation, sans coût). L'interface laisse la porte ouverte à un autre fournisseur plus tard (moteur réutilisable).
 - Appel en **`fetch` natif** (pas de SDK) : pas de dépendance npm dans l'Edge, testable avec un `fetch` injecté.
-- Paramètres : `model: "deepseek-v4-pro"`, `reasoning_effort: "low"` (Q14 : réflexion courte ou désactivée selon la latence mesurée), `response_format: { type: "json_object" }`, `max_tokens` borné, `user_id` = identifiant opaque d'équipe (champ prévu par DeepSeek pour la revue de sécurité, jamais un prénom).
+- Paramètres : `model: "deepseek-v4-pro"`, `reasoning_effort: "low"` (Q14 : réflexion courte ou désactivée selon la latence mesurée), pas de `response_format: json_object` (16 déc. : en mode JSON, DeepSeek remplace par des espaces toute réponse qui n'est pas du JSON pur, et deepseek-flash sans réflexion entoure souvent son JSON ; le serveur lit lui-même le JSON, entouré ou non, ou à défaut la prose), `max_tokens` borné, `user_id` = identifiant opaque d'équipe (champ prévu par DeepSeek pour la revue de sécurité, jamais un prénom).
 - Budget total de 28 s par message, 15 s par essai, 1 nouvel essai seulement s'il reste assez de temps. En cas d'échec ou de JSON invalide après un essai, une réplique de repli dans le personnage, et le message ne compte pas dans la limite de débit.
 - `DEEPSEEK_API_KEY` : variable Netlify au scope *Functions*, lue par `Netlify.env.get`, jamais exposée.
 

@@ -42,25 +42,55 @@ function knowledgeBlock(game, knowledge) {
  */
 export function buildPrompt({ game, agent, knowledge, history }) {
   const system = [COMMON_RULES, agent.persona, knowledgeBlock(game, knowledge)].join("\n\n");
+  // Fallback lines ("Grésillement…") are left out: echoed back, they teach the
+  // model to answer with static. Past replies are shown in the JSON shape the
+  // rules ask for, so the model keeps answering in that shape.
   const turns = history
-    .filter((m) => m.kind === "user" || m.kind === "agent" || m.kind === "fallback")
+    .filter((m) => m.kind === "user" || m.kind === "agent")
     .slice(-HISTORY_LIMIT)
     .map((m) =>
       m.kind === "user"
         ? { role: "user", content: `${m.by} : ${m.text}` }
-        : { role: "assistant", content: String(m.text ?? "") },
+        : { role: "assistant", content: JSON.stringify({ reply: String(m.text ?? ""), table: null }) },
     );
   while (turns.length && turns[0].role !== "user") turns.shift();
   return { system, messages: turns };
 }
 
+const isJson = (s) => {
+  try {
+    JSON.parse(s);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 /** `{ reply, table }` from the model's raw output, or null when unusable. */
+/**
+ * Reads the model's answer. DeepSeek's JSON mode is not used (it blanks any
+ * answer that is not pure JSON), so this accepts what models actually send:
+ * a JSON object, the same wrapped in a ```json fence or in a sentence, or, when
+ * the answer holds no JSON at all, plain prose taken as the reply. A broken
+ * JSON object is refused, so the route retries rather than showing raw JSON.
+ */
 export function parseAgentOutput(raw) {
+  if (typeof raw !== "string") return null;
+  const text = raw.trim();
+  if (!text) return null;
+  const start = text.indexOf("{");
+  if (start === -1) {
+    if (isJson(text)) return null; // "null", "[...]", a bare string: not a reply
+    const prose = text.replace(/^```\w*\s*|\s*```$/g, "").trim();
+    return prose ? { reply: prose.slice(0, REPLY_MAX), table: null } : null;
+  }
+  const end = text.lastIndexOf("}");
+  if (end < start) return null;
   let data;
   try {
-    data = JSON.parse(raw);
+    data = JSON.parse(text.slice(start, end + 1));
   } catch {
     return null;
   }

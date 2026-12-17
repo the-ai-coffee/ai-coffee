@@ -102,10 +102,13 @@ export function createDeepSeek({
       if (!apiKey) throw new LlmError("not_configured");
       const endAt = Date.now() + budgetMs;
       const slice = () => Math.min(timeoutMs, endAt - Date.now());
+      // No `response_format: json_object`: in that mode DeepSeek replaces any
+      // answer that is not pure JSON with spaces, and deepseek-flash without
+      // thinking often wraps its JSON, so every reply came back blank.
+      // parseAgentOutput reads the JSON (or plain prose) itself.
       const body = {
         model,
         messages: [{ role: "system", content: system }, ...messages],
-        response_format: { type: "json_object" },
         max_tokens: maxTokens,
         stream: false,
         user_id: userId,
