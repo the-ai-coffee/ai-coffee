@@ -10,11 +10,23 @@ const DELAYS = {
   host: { closed: 5000, open: 2000, reveal: 1500, done: 5000 },
 };
 
-export function nextDelay({ role, status, hidden = false, idleMs = 0 }) {
-  const table = DELAYS[role];
-  if (!table) throw new Error(`unknown role: ${role}`);
-  if (hidden || idleMs >= IDLE_LIMIT_MS) return null;
-  return Object.hasOwn(table, status) ? table[status] : table.closed;
+// `table` maps role → status → delay; the quiz table is the default. An
+// unknown status falls back to the table's lobby cadence (`closed` for the
+// quiz, `lobby` for the GameDay).
+export function nextDelay({
+  role,
+  status,
+  hidden = false,
+  idleMs = 0,
+  table = DELAYS,
+  idleLimitMs = IDLE_LIMIT_MS,
+  pauseWhenHidden = true,
+}) {
+  const delays = table[role];
+  if (!delays) throw new Error(`unknown role: ${role}`);
+  if ((hidden && pauseWhenHidden) || idleMs >= idleLimitMs) return null;
+  if (Object.hasOwn(delays, status)) return delays[status];
+  return Object.hasOwn(delays, "closed") ? delays.closed : delays.lobby;
 }
 
 // Drives one polling loop with nextDelay(). Dependencies are injected so
@@ -27,6 +39,9 @@ export function pacedLoop({
   onPause = () => {},
   onResume = () => {},
   immediate = true,
+  table = DELAYS,
+  idleLimitMs = IDLE_LIMIT_MS,
+  pauseWhenHidden = true,
   doc = globalThis.document,
   now = Date.now,
   timers = globalThis,
@@ -38,6 +53,9 @@ export function pacedLoop({
   let lastSig = signature();
   let lastChange = now();
 
+  const delayFor = (opts) => nextDelay({ role, table, idleLimitMs, pauseWhenHidden, ...opts });
+  const hidden = () => pauseWhenHidden && doc.hidden;
+
   const clear = () => {
     if (timer !== null) timers.clearTimeout(timer);
     timer = null;
@@ -47,9 +65,9 @@ export function pacedLoop({
     clear();
     if (stopped) return;
     const s = status();
-    if (nextDelay({ role, status: s }) === null) return; // finished: nothing left to follow
-    if (doc.hidden) return; // resumes on visibilitychange
-    const delay = nextDelay({ role, status: s, idleMs: now() - lastChange });
+    if (delayFor({ status: s }) === null) return; // finished: nothing left to follow
+    if (hidden()) return; // resumes on visibilitychange
+    const delay = delayFor({ status: s, idleMs: now() - lastChange });
     if (delay !== null) timer = timers.setTimeout(run, delay);
     else if (!paused) {
       paused = true;
@@ -77,8 +95,8 @@ export function pacedLoop({
     } catch (err) {
       // status() threw: keep the loop alive at the lobby cadence
       console.warn("[quiz] poll", err);
-      const delay = nextDelay({ role, status: undefined });
-      if (!stopped && !doc.hidden) timer = timers.setTimeout(run, delay);
+      const delay = delayFor({ status: undefined });
+      if (!stopped && !hidden()) timer = timers.setTimeout(run, delay);
     }
   };
 

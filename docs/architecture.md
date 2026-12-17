@@ -31,8 +31,25 @@ No build step: every file is served as-is. Decks must be served over HTTP from t
 | `decks/deck-stage.js` | Shared `<deck-stage>` web component: navigation, scaling, print-to-PDF, thumbnail rail |
 | `decks/NN-theme/` | One folder per episode: `deck.html`, optional `archive/`, `export.pdf`, `screenshots/` |
 | `index.html` + `netlify.toml` | Public landing page and hosting config (security headers, long-lived media cache) |
-| `scripts/` | Notion publishing helpers (need `NOTION_API_KEY`) |
+| `scripts/` | Notion publishing helpers (need `NOTION_API_KEY`), quiz and GameDay tooling |
+| `quiz/`, `netlify/lib/quiz/`, `quiz-data/` | Quiz Espresso: vanilla front, Edge Function `/api/quiz/*`, Netlify Blobs |
+| `gameday/`, `netlify/lib/gameday/`, `gameday-data/` | GameDay: team, host and public screens, Edge Function `/api/gameday/*` calling DeepSeek, Netlify Blobs |
 | `project-vision.md`, `CONTEXT.md` | Product vision and glossary |
+
+------
+
+## 🕵️ GameDay
+
+```
+gameday/ (team · host · screen) ──poll──► /api/gameday/* (Edge) ──► Netlify Blobs (store "gameday")
+                                               │
+gameday-data/ (bundled, 404 if requested) ─────┤──► knowledgeFor(unlocks) ──► buildPrompt ──► DeepSeek
+                                               └──◄ parseAgentOutput ◄── leak filter ◄── server-rendered tables
+```
+
+- **Gated knowledge**: the server sends the model only what the team has unlocked; a leak filter checks every reply for answers the team has not found.
+- **Conditional writes** (`onlyIfNew` / `onlyIfMatch`) make step validation, the 5 s rate limit, flags and cost atomic; scores are derived from step blobs, the board snapshot self-heals on each host poll.
+- **Lazy clock**: phase time and timed unlocks are computed on read; nothing is scheduled.
 
 ------
 

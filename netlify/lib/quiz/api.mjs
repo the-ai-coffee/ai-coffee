@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { HttpError, json, readBody, requireBearer } from "../shared/http.mjs";
 import { badgesFor, profileFor } from "../../../quiz/lib/profiles.js";
 import { cleanPseudo } from "../../../quiz/lib/pseudo.js";
 import { aggregate, scorePlayer } from "../../../quiz/lib/scoring.js";
@@ -10,20 +10,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // A pid ends up in blob keys: accept UUIDs (and test ids), never "/" or "..".
 const PID_RE = /^[A-Za-z0-9-]{1,64}$/;
 const REVEALED = new Set(["reveal", "done"]);
-
-class HttpError extends Error {
-  constructor(status, code) {
-    super(code);
-    this.status = status;
-    this.code = code;
-  }
-}
-
-const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-  });
 
 export function isValidChoice(question, choice) {
   switch (question.game) {
@@ -40,12 +26,6 @@ export function isValidChoice(question, choice) {
     default:
       return false;
   }
-}
-
-// Compare digests so the comparison is constant-time whatever the lengths.
-function sameSecret(given, expected) {
-  const digest = (v) => createHash("sha256").update(String(v)).digest();
-  return timingSafeEqual(digest(given), digest(expected));
 }
 
 const round = (x, decimals) => (x === null ? null : Math.round(x * 10 ** decimals) / 10 ** decimals);
@@ -87,17 +67,6 @@ export function createApi({ store, content, hostKey, maxPlayers = MAX_PLAYERS, n
     return players.filter(Boolean).map((p) => ({ ...p, answers: answers[p.pid] ?? {} }));
   }
 
-  async function readBody(req) {
-    let body;
-    try {
-      body = await req.json();
-    } catch {
-      throw new HttpError(400, "invalid_json");
-    }
-    if (body === null || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "invalid_json");
-    return body;
-  }
-
   async function requirePlayer(s, pid) {
     if (typeof pid !== "string" || !PID_RE.test(pid)) throw new HttpError(400, "invalid_player");
     const player = await store.get(keys.player(s, pid), { type: "json" });
@@ -105,12 +74,7 @@ export function createApi({ store, content, hostKey, maxPlayers = MAX_PLAYERS, n
     return player;
   }
 
-  function requireHost(req) {
-    if (!hostKey) throw new HttpError(503, "host_key_not_configured");
-    const header = req.headers.get("authorization") ?? "";
-    const given = header.startsWith("Bearer ") ? header.slice(7) : "";
-    if (!given || !sameSecret(given, hostKey)) throw new HttpError(401, "unauthorized");
-  }
+  const requireHost = (req) => requireBearer(req, hostKey);
 
   // Called on « finish »: one entry per session per anonymous local id, so a
   // returning player can see their own progression next time.

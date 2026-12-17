@@ -23,6 +23,13 @@
   status = 404
   force = true
 
+# GameDay answers, personas and datasets: bundled into the Edge Function only.
+[[redirects]]
+  from = "/gameday-data/*"
+  to = "/404"
+  status = 404
+  force = true
+
 [[redirects]]
   from = "/node_modules/*"
   to = "/404"
@@ -43,6 +50,13 @@
 
 [[redirects]]
   from = "/scripts/*"
+  to = "/404"
+  status = 404
+  force = true
+
+# Internal docs (specs, plans, runbooks) quote GameDay answers: repo only.
+[[redirects]]
+  from = "/docs/*"
   to = "/404"
   status = 404
   force = true
