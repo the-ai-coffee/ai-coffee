@@ -72,9 +72,6 @@ const HINT_CONFIRM_MS = 5000;
 let loop = null;
 let ui = null; // stable nodes of the game view (null while waiting)
 let wait = null; // stable nodes of the waiting view (null in the game)
-const CAFE_IMAGE = "media/cafe-licorne.svg";
-const LULU_IMAGE = "media/lulu.svg";
-const CAFE_ALT = "La devanture du Café Licorne la nuit : enseigne, store rayé, vitrine éclairée et un avis de recherche « Nova ?! »";
 
 /** Before the « Prise en main » opens, players only see the café front. */
 const isWaiting = (state) => state.status === "lobby" || !state.phase || state.phase === game.phases[0]?.id;
@@ -102,22 +99,14 @@ const phaseLine = (label) => (label ?? "").replace(" : ", " · ");
 /** A state stamp: a word in a tilted frame, never a colour alone. */
 const stamp = (text, kind = "") => h("span", { class: `gd-stamp${kind ? ` gd-stamp--${kind}` : ""}` }, text);
 
-/** The three house rules, shown on the café front. */
-const rules = () =>
+/** The sign over the door: logo, house name and « Bientôt ouvert » (the game has not started). */
+const sign = () =>
   h(
-    "ul",
-    { class: "gd-rules" },
-    h("li", {}, icon("chat"), "Interrogez les agents"),
-    h("li", {}, icon("folder"), "Validez les indices"),
-    h("li", {}, icon("star"), "Ramenez Nova"),
-  );
-
-const storefront = () =>
-  h(
-    "figure",
-    { class: "gd-front" },
-    h("img", { class: "gd-front__shop", src: CAFE_IMAGE, alt: CAFE_ALT, width: 400, height: 340 }),
-    h("img", { class: "gd-front__lulu", src: LULU_IMAGE, alt: "", width: 200, height: 200 }),
+    "div",
+    { class: "gd-sign" },
+    cupLogo({ size: 36 }),
+    h("p", { class: "gd-sign__name" }, h("b", {}, "Café Licorne"), h("span", {}, "AI Coffee · GameDay")),
+    h("span", { class: "gd-sign__state" }, "Bientôt ouvert"),
   );
 
 // ---------- join ----------
@@ -155,15 +144,13 @@ function renderJoin(error = "") {
     h(
       "section",
       { class: "gd-join" },
-      storefront(),
       h(
         "div",
-        { class: "gd-join__side" },
-        h("p", { class: "gd-kicker" }, "AI Coffee · GameDay"),
+        { class: "gd-join__card" },
+        sign(),
         h("h1", { class: "gd-title" }, game.title),
         h("p", { class: "gd-lede" }, "Nova, l'agente qui fait tourner le Café Licorne, n'a pas ouvert ce matin. Les autres agents savent des choses. À votre équipe de les faire parler."),
         form,
-        rules(),
       ),
     ),
     themeToggle({ floating: true }),
@@ -186,11 +173,10 @@ function buildWaitView() {
     h(
       "section",
       { class: "gd-join gd-wait" },
-      storefront(),
       h(
         "div",
-        { class: "gd-join__side" },
-        h("p", { class: "gd-kicker" }, "AI Coffee · GameDay"),
+        { class: "gd-join__card" },
+        sign(),
         h("h1", { class: "gd-title" }, game.title),
         wait.team,
         h("p", { class: "gd-wait__lead" }, "Le Café Licorne n'a pas encore ouvert ses portes."),
@@ -198,7 +184,6 @@ function buildWaitView() {
         wait.clock,
         wait.note,
         wait.error,
-        rules(),
       ),
     ),
     themeToggle({ floating: true }),

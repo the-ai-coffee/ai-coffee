@@ -236,25 +236,63 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 body:has(.gd-screen) .gd-theme--floating { top: auto; bottom: 1rem; opacity: 0.45; }
 body:has(.gd-screen) .gd-theme--floating:hover, body:has(.gd-screen) .gd-theme--floating:focus-visible { opacity: 1; }
 
-/* ---------- join and waiting room: the café front ---------- */
-.gd-join { flex: 1; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 3rem; align-items: center; max-width: 76rem; width: 100%; margin: 0 auto; padding: 4rem 2rem; }
-.gd-join__side { max-width: 30rem; }
-.gd-join__form { background: var(--gd-surface); border: 1px solid var(--gd-line); border-radius: var(--gd-radius); padding: 1.25rem 1.25rem 1rem; box-shadow: var(--gd-shadow); }
-.gd-front { position: relative; margin: 0; }
-.gd-front__shop { display: block; width: 100%; height: auto; filter: drop-shadow(0 24px 40px rgb(0 0 0 / 0.35)); }
-.gd-front__lulu { position: absolute; right: -2%; bottom: -2%; width: 24%; height: auto; }
-.gd-rules { list-style: none; margin: 1.25rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; font-size: 0.82rem; color: var(--gd-muted); }
-.gd-rules li { display: flex; align-items: center; gap: 0.45rem; }
-.gd-rules .gd-icon { color: var(--gd-agent); }
+/* ---------- join and waiting room: inside the café ----------
+   A real, softly blurred photo of a warm café fills the screen (pre-blurred
+   WebP: no live filter for phones to pay for); a veil keeps the card's side
+   dark (or cream in the light room) so text never sits on busy pixels. The
+   card leans left so the cup and the plant stay in view. */
+.gd-join {
+  --gd-photo: url("media/cafe-cosy-1920.webp");
+  --gd-veil: linear-gradient(90deg, rgb(17 12 9 / 0.86) 0%, rgb(17 12 9 / 0.55) 42%, rgb(17 12 9 / 0.12) 75%, rgb(17 12 9 / 0.3) 100%);
+  flex: 1; display: flex; align-items: center; width: 100%; padding: 4.5rem clamp(1.25rem, 6vw, 6rem);
+}
+[data-theme="light"] .gd-join { --gd-veil: linear-gradient(90deg, rgb(245 235 221 / 0.9) 0%, rgb(245 235 221 / 0.62) 42%, rgb(245 235 221 / 0.08) 75%, rgb(245 235 221 / 0.2) 100%); }
+.gd-join::before {
+  content: ""; position: fixed; inset: 0; z-index: -1;
+  background: var(--gd-veil), var(--gd-photo) center / cover no-repeat, var(--gd-bg);
+  animation: gd-photo-in 1.2s var(--gd-ease) both;
+}
+@keyframes gd-photo-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+.gd-join__card {
+  width: 100%; max-width: 36rem; padding: 2rem 2rem 1.75rem;
+  background: color-mix(in srgb, var(--gd-surface) 74%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1);
+  border: 1px solid var(--gd-line); border-radius: 22px; box-shadow: 0 24px 60px rgb(0 0 0 / 0.4);
+  animation: gd-card-in 0.7s 0.15s var(--gd-ease) both;
+}
+[data-theme="light"] .gd-join__card { box-shadow: 0 20px 50px rgb(80 55 30 / 0.18); }
+@keyframes gd-card-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.gd-join .gd-title { margin-top: 1.1rem; }
+.gd-join .gd-lede { color: var(--gd-text); opacity: 0.88; font-size: 1.12rem; line-height: 1.55; }
+.gd-join__form { background: var(--gd-sunken); border: 1px solid var(--gd-line); border-radius: var(--gd-radius); padding: 1.1rem 1.1rem 1rem; }
+/* the sign over the door */
+.gd-sign { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; }
+.gd-sign__name { display: flex; flex-direction: column; margin: 0; line-height: 1.2; }
+.gd-sign__name b { font-family: var(--gd-display); font-size: 1.1rem; }
+.gd-sign__name span { white-space: nowrap; font-family: var(--gd-data); font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gd-muted); }
+.gd-sign__state { margin-left: auto; padding: 0.3rem 0.7rem; border-radius: 99px; font-family: var(--gd-data); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.gd-sign__state { color: var(--gd-action-text); background: var(--gd-action-soft); border: 1px solid var(--gd-action-line); box-shadow: var(--gd-glow); animation: gd-neon 3.2s ease-in-out infinite; }
+@keyframes gd-neon { 50% { opacity: 0.72; } }
 .gd-wait__team { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 1rem; }
 .gd-wait__lead { font-family: var(--gd-display); font-weight: 600; font-size: 1.35rem; margin: 0 0 0.35rem; }
 .gd-wait__clock { display: inline-block; margin: 0 0 1rem; padding: 0.6rem 1rem; border: 1px solid var(--gd-action-line); border-radius: 12px; background: var(--gd-action-soft); font-family: var(--gd-data); font-size: 1.35rem; font-weight: 600; color: var(--gd-action-text); box-shadow: var(--gd-glow); }
 .gd-wait__clock:empty { display: none; }
 .gd-wait .gd-postit { margin-bottom: 1rem; }
 @media (max-width: 860px) {
-  .gd-join { grid-template-columns: 1fr; gap: 1.5rem; padding: 4.5rem 1.25rem 2rem; }
-  .gd-front { max-width: 22rem; margin: 0 auto; }
-  .gd-join__form { padding: 0; background: none; border: 0; box-shadow: none; }
+  /* phones: the card centred over the photo */
+  .gd-join {
+    --gd-photo: url("media/cafe-cosy-960.webp");
+    --gd-veil: radial-gradient(120% 70% at 50% 50%, rgb(17 12 9 / 0.75), rgb(17 12 9 / 0.35));
+    align-items: center; padding: 5rem 0.9rem 2rem;
+  }
+  [data-theme="light"] .gd-join { --gd-veil: radial-gradient(120% 70% at 50% 50%, rgb(245 235 221 / 0.75), rgb(245 235 221 / 0.25)); }
+  .gd-join__card { max-width: none; padding: 1.25rem 1.1rem 1.1rem; border-radius: 20px; }
+  .gd-join .gd-title { font-size: 2.2rem; }
+  .gd-join .gd-lede { font-size: 1rem; }
+  .gd-sign__state { padding: 0.25rem 0.55rem; font-size: 0.64rem; letter-spacing: 0.04em; }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .gd-join__card { background: color-mix(in srgb, var(--gd-surface) 94%, transparent); }
 }
 
 /* ---------- team: top bar ---------- */
@@ -647,6 +685,8 @@ body:has(.gd-screen) .gd-theme--floating:hover, body:has(.gd-screen) .gd-theme--
 .gd-screen__lulu { margin: auto 0 0; display: flex; align-items: flex-end; justify-content: flex-end; gap: 0.5rem; }
 .gd-screen__lulu img { width: 9rem; height: auto; }
 .gd-screen__lulu .gd-hand { font-size: 1.6rem; margin-bottom: 2rem; }
+.gd-front { position: relative; margin: 0; }
+.gd-front__shop { display: block; width: 100%; height: auto; filter: drop-shadow(0 24px 40px rgb(0 0 0 / 0.35)); }
 .gd-front--screen { max-width: 34rem; }
 @media (max-width: 900px) {
   .gd-screen { grid-template-columns: 1fr; padding: 1.5rem 1rem 4.5rem; gap: 1.25rem; }
