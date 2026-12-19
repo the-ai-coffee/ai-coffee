@@ -99,24 +99,14 @@ const phaseLine = (label) => (label ?? "").replace(" : ", " · ");
 /** A state stamp: a word in a tilted frame, never a colour alone. */
 const stamp = (text, kind = "") => h("span", { class: `gd-stamp${kind ? ` gd-stamp--${kind}` : ""}` }, text);
 
-/** The three house rules, shown on the café front. */
-const rules = () =>
-  h(
-    "ul",
-    { class: "gd-rules" },
-    h("li", {}, icon("chat"), "Interrogez les agents"),
-    h("li", {}, icon("folder"), "Validez les indices"),
-    h("li", {}, icon("star"), "Ramenez Nova"),
-  );
-
-/** The sign over the door: logo, house name and a state word. */
-const sign = (state) =>
+/** The sign over the door: logo, house name and « Bientôt ouvert » (the game has not started). */
+const sign = () =>
   h(
     "div",
     { class: "gd-sign" },
     cupLogo({ size: 36 }),
     h("p", { class: "gd-sign__name" }, h("b", {}, "Café Licorne"), h("span", {}, "AI Coffee · GameDay")),
-    h("span", { class: `gd-sign__state gd-sign__state--${state}` }, state === "open" ? "Ouvert" : "Bientôt ouvert"),
+    h("span", { class: "gd-sign__state" }, "Bientôt ouvert"),
   );
 
 // ---------- join ----------
@@ -157,11 +147,10 @@ function renderJoin(error = "") {
       h(
         "div",
         { class: "gd-join__card" },
-        sign("open"),
+        sign(),
         h("h1", { class: "gd-title" }, game.title),
         h("p", { class: "gd-lede" }, "Nova, l'agente qui fait tourner le Café Licorne, n'a pas ouvert ce matin. Les autres agents savent des choses. À votre équipe de les faire parler."),
         form,
-        rules(),
       ),
     ),
     themeToggle({ floating: true }),
@@ -187,7 +176,7 @@ function buildWaitView() {
       h(
         "div",
         { class: "gd-join__card" },
-        sign("soon"),
+        sign(),
         h("h1", { class: "gd-title" }, game.title),
         wait.team,
         h("p", { class: "gd-wait__lead" }, "Le Café Licorne n'a pas encore ouvert ses portes."),
@@ -195,7 +184,6 @@ function buildWaitView() {
         wait.clock,
         wait.note,
         wait.error,
-        rules(),
       ),
     ),
     themeToggle({ floating: true }),
