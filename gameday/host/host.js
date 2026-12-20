@@ -150,6 +150,12 @@ function renderHead() {
     phasePick.value = "";
   });
   const title = st.phase ? (phaseOf(st.phase)?.selfPaced ? BLOCK_TITLE : phaseOf(st.phase)?.label) : "Avant la partie";
+  const live = st.status === "running" || st.status === "paused";
+  const more = h(
+    "button",
+    { class: "gd-btn gd-btn--small gd-host__more-toggle", type: "button", "aria-expanded": String(moreOpen), "aria-controls": "gd-host-more", "aria-label": "Autres commandes", title: "Autres commandes", onclick: () => ((moreOpen = !moreOpen), renderHead()) },
+    icon("more", { size: 18 }),
+  );
   replace(
     ui.head,
     h(
@@ -159,32 +165,45 @@ function renderHead() {
       h("div", {}, h("p", { class: "gd-kicker" }, `${game.title} · GameDay`), h("h1", { class: "gd-brand__title" }, "Console animateur")),
     ),
     h("p", { class: "gd-host__phase" }, h("span", { class: `gd-stamp gd-stamp--${st.status === "running" ? "ok" : st.status === "paused" ? "honey" : "muted"}` }, STATUS_LABEL[st.status] ?? st.status), h("span", {}, title)),
-    h("p", { class: "gd-clock gd-clock--host", "aria-label": "Temps restant" }, h("span", { class: "gd-clock__label" }, "Chrono"), ui.clock),
+    // the game itself: clock and the commands that act on it, side by side
     h(
       "div",
-      { class: "gd-row-actions gd-controls" },
-      st.status === "running" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("pause") }, icon("pause", { size: 16 }), "Pause") : null,
-      st.status === "paused" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("resume") }, icon("play", { size: 16 }), "Reprendre") : null,
-      next ? launchControl(st, next, auto) : null,
-      st.status === "running" || st.status === "paused"
-        ? [h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: 120 }) }, "+2 min"), h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: -60 }) }, "−1 min")]
-        : null,
-      st.frozen ? h("button", { class: "gd-btn gd-btn--armed", onclick: () => act("unfreeze") }, "Dégeler le classement") : h("button", { class: "gd-btn", onclick: () => act("freeze") }, "Geler le classement"),
-      phasePick,
+      { class: "gd-host__run" },
+      live ? h("p", { class: "gd-clock gd-clock--host", "aria-label": "Temps restant" }, h("span", { class: "gd-clock__label" }, "Chrono"), ui.clock) : null,
+      h(
+        "div",
+        { class: "gd-row-actions gd-controls" },
+        st.status === "running" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("pause") }, icon("pause", { size: 16 }), "Pause") : null,
+        st.status === "paused" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("resume") }, icon("play", { size: 16 }), "Reprendre") : null,
+        next ? launchControl(st, next, auto) : null,
+        live ? [h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: 120 }) }, "+2 min"), h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: -60 }) }, "−1 min")] : null,
+      ),
+      more,
+    ),
+    // settings: one line on a computer, behind « ⋯ » on a phone
+    h(
+      "div",
+      { class: `gd-row-actions gd-host__more${moreOpen ? " gd-host__more--open" : ""}`, id: "gd-host-more" },
+      h(
+        "div",
+        { class: "gd-row-actions gd-controls" },
+        st.frozen ? h("button", { class: "gd-btn gd-btn--armed", onclick: () => act("unfreeze") }, "Dégeler le classement") : h("button", { class: "gd-btn", onclick: () => act("freeze") }, "Geler le classement"),
+        phasePick,
+        h(
+          "button",
+          { class: `gd-btn gd-btn--small${auto ? " gd-btn--armed" : ""}`, "aria-pressed": String(auto), title: "Une phase passe toute seule à la suivante à la fin de son chrono ; la prise en main, quand toutes les équipes ont validé", onclick: () => act("auto_advance", { on: !auto }) },
+          auto ? "Enchaînement auto : activé" : "Enchaînement auto : désactivé",
+        ),
+        themeToggle(),
+      ),
+      // outside .gd-controls, which projection hides: the way out stays visible
       h(
         "button",
-        { class: `gd-btn gd-btn--small${auto ? " gd-btn--armed" : ""}`, "aria-pressed": String(auto), title: "Une phase passe toute seule à la suivante à la fin de son chrono ; la prise en main, quand toutes les équipes ont validé", onclick: () => act("auto_advance", { on: !auto }) },
-        auto ? "Enchaînement auto : activé" : "Enchaînement auto : désactivé",
+        { class: `gd-btn gd-btn--small${projection ? " gd-btn--armed" : ""}`, "aria-pressed": String(projection), title: projection ? "Ou touche Échap" : "Masque réponses et boutons avant de partager l’écran", onclick: () => toggleProjection() },
+        projection ? "✕ Quitter la projection" : "Mode projection",
       ),
-      themeToggle(),
+      auto && next && st.status === "running" ? h("p", { class: "gd-small gd-host__next" }, `Ensuite : ${next.label}, automatiquement`) : null,
     ),
-    // outside .gd-controls, which projection hides: the way out stays visible
-    h(
-      "button",
-      { class: `gd-btn gd-btn--small${projection ? " gd-btn--armed" : ""}`, "aria-pressed": String(projection), title: projection ? "Ou touche Échap" : "Masque réponses et boutons avant de partager l'écran", onclick: () => toggleProjection() },
-      projection ? "✕ Quitter la projection" : "Mode projection",
-    ),
-    auto && next && st.status === "running" ? h("p", { class: "gd-small gd-host__next" }, `Ensuite : ${next.label}, automatiquement`) : null,
     ui.status,
   );
   renderClock();
@@ -194,6 +213,7 @@ function renderHead() {
 // button (see lib/launch.js), a second one launches. The armed phase id lives
 // outside the render, so the 2 s poll does not disarm it.
 let launchArmed = { phase: null, until: 0 };
+let moreOpen = false; // phone: the « ⋯ » settings row is open
 function launchControl(st, next, auto) {
   const armed = launchArmed.phase === next.id && launchArmed.until > Date.now();
   const b = launchButton({ status: st.status, autoAdvance: auto, armed, nextLabel: next.label });
