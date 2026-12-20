@@ -7,6 +7,7 @@ import { messageNode } from "../lib/chat.js";
 import { GAMEDAY_DELAYS, clockText } from "../lib/clock.js";
 import { cupLogo, errorText, h, icon, replace, teamPicto, tokenColor } from "../lib/dom.js";
 import { portrait } from "../lib/portraits.js";
+import { LAUNCH_CONFIRM_MS, launchButton } from "../lib/launch.js";
 import { themeToggle } from "../lib/theme.js";
 
 const g = new URLSearchParams(location.search).get("g") ?? "07";
@@ -162,9 +163,9 @@ function renderHead() {
     h(
       "div",
       { class: "gd-row-actions gd-controls" },
-      next ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("start_phase", { phase: next.id }) }, icon("play", { size: 16 }), `${auto && st.status === "running" ? "Lancer maintenant" : "Lancer"} : ${next.label}`) : null,
       st.status === "running" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("pause") }, icon("pause", { size: 16 }), "Pause") : null,
       st.status === "paused" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("resume") }, icon("play", { size: 16 }), "Reprendre") : null,
+      next ? launchControl(st, next, auto) : null,
       st.status === "running" || st.status === "paused"
         ? [h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: 120 }) }, "+2 min"), h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: -60 }) }, "−1 min")]
         : null,
@@ -187,6 +188,35 @@ function renderHead() {
     ui.status,
   );
   renderClock();
+}
+
+// « Lancer » during a phase ends it for every team: a first click arms the
+// button (see lib/launch.js), a second one launches. The armed phase id lives
+// outside the render, so the 2 s poll does not disarm it.
+let launchArmed = { phase: null, until: 0 };
+function launchControl(st, next, auto) {
+  const armed = launchArmed.phase === next.id && launchArmed.until > Date.now();
+  const b = launchButton({ status: st.status, autoAdvance: auto, armed, nextLabel: next.label });
+  const cls = `gd-btn${b.primary ? " gd-btn--primary" : ""}${armed ? " gd-btn--armed" : ""}`;
+  return h(
+    "button",
+    {
+      class: cls,
+      type: "button",
+      onclick: () => {
+        if (b.confirm && !armed) {
+          launchArmed = { phase: next.id, until: Date.now() + LAUNCH_CONFIRM_MS };
+          renderHead();
+          setTimeout(() => data && renderHead(), LAUNCH_CONFIRM_MS + 50);
+          return;
+        }
+        launchArmed = { phase: null, until: 0 };
+        act("start_phase", { phase: next.id });
+      },
+    },
+    icon("play", { size: 16 }),
+    b.label,
+  );
 }
 
 function renderClock() {

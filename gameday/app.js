@@ -316,7 +316,10 @@ const TABS = [
   ["steps", "Challenge", "folder"],
 ];
 
+// On a phone the « pousse la porte » panel covers every tab's content: moving
+// to another tab counts as « Plus tard » (the agent keeps its « Nouveau » stamp).
 function setTab(id) {
+  if (revealId) closeReveal();
   tab = id;
   ui.layout.dataset.tab = id;
   renderTabs();
