@@ -51,7 +51,7 @@
     },
     {
       "id": "boss",
-      "label": "Boss final : Ramener Nova",
+      "label": "Challenge final : Ramener Nova",
       "durationSec": 900,
       "scored": true,
       "freezeBoard": true,

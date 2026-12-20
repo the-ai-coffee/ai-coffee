@@ -9,7 +9,7 @@ export const game = {
     { id: "c1", label: "Challenge 1", durationSec: 1200, scored: true },
     { id: "c2", label: "Challenge 2", durationSec: 1200, scored: true },
     { id: "c3", label: "Challenge 3", durationSec: 1200, scored: true },
-    { id: "boss", label: "Boss final", durationSec: 900, scored: true, freezeBoard: true },
+    { id: "boss", label: "Challenge final", durationSec: 900, scored: true, freezeBoard: true },
     { id: "podium", label: "Podium", durationSec: 0, scored: false },
   ],
   agents: ["paul", "nova"],
@@ -101,7 +101,7 @@ export const pacedGame = {
     { id: "c1", label: "Challenge 1", durationSec: 1200, scored: true, selfPaced: true },
     { id: "c2", label: "Challenge 2", durationSec: 1200, scored: true, selfPaced: true },
     { id: "c3", label: "Challenge 3", durationSec: 1200, scored: true, selfPaced: true },
-    { id: "boss", label: "Boss final", durationSec: 900, scored: true, selfPaced: true, freezeBoard: true },
+    { id: "boss", label: "Challenge final", durationSec: 900, scored: true, selfPaced: true, freezeBoard: true },
     { id: "podium", label: "Podium", durationSec: 0, scored: false },
   ],
 };
