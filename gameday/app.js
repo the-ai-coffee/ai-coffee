@@ -745,6 +745,7 @@ function renderSteps() {
   );
   const index = list.findIndex((c) => c.id === chapterTab);
   const shown = list[index];
+  const prevScroll = ui.steps.querySelector(".gd-chapters")?.scrollLeft ?? 0;
   replace(
     ui.steps,
     tabs,
@@ -757,6 +758,26 @@ function renderSteps() {
     }),
     chapterTab !== current ? h("p", { class: "gd-hand" }, "Challenge précédent : ses étapes rapportent toujours tous leurs points.") : null,
   );
+  // the strip is rebuilt on every poll: keep where the player scrolled it,
+  // and bring the selected chip into view only when the selection changes
+  tabs.scrollLeft = prevScroll;
+  if (chipsShownFor !== chapterTab) {
+    chipsShownFor = chapterTab;
+    keepChipInView(tabs);
+  }
+}
+
+let chipsShownFor = null; // chapter whose chip was last scrolled into view
+
+/** Scrolls the challenge strip (instantly) so its selected chip is fully visible. */
+function keepChipInView(strip) {
+  const chip = strip.querySelector('[aria-selected="true"]');
+  if (!chip) return;
+  const pad = 8;
+  const left = chip.offsetLeft;
+  const right = left + chip.offsetWidth;
+  if (left < strip.scrollLeft) strip.scrollLeft = Math.max(0, left - pad);
+  else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = right - strip.clientWidth + pad;
 }
 
 // « Passer au suivant »: two clicks, like a paid hint, so nobody skips by accident.
