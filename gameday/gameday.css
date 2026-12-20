@@ -446,6 +446,8 @@ body:has(.gd-screen) .gd-theme--floating:hover, body:has(.gd-screen) .gd-theme--
 .gd-btn--hint { margin-top: 0.55rem; min-height: 36px; padding: 0 0.75rem; font-size: 0.84rem; font-weight: 600; border: 1px dashed var(--gd-paper-line); color: var(--gd-paper-ink); background: transparent; }
 .gd-btn--hint:not(:disabled):hover { background: rgb(200 135 53 / 0.12); border-color: #c88735; }
 .gd-dossier .gd-btn--armed { border: 1px solid #c88735; color: var(--gd-paper-honey); background: rgb(200 135 53 / 0.14); }
+/* a step locked after a wrong answer: a readable countdown, not a faded button */
+.gd-dossier .gd-step--locked .gd-btn--primary:disabled { opacity: 1; background: transparent; border: 1px dashed var(--gd-paper-line); color: var(--gd-paper-muted); font-variant-numeric: tabular-nums; }
 .gd-step__hint { display: flex; gap: 0.4rem; align-items: flex-start; margin: 0.5rem 0 0; font-size: 0.88rem; color: var(--gd-paper-muted); }
 .gd-step__hint .gd-icon { margin-top: 0.15rem; color: var(--gd-paper-honey); }
 .gd-step__done { display: flex; align-items: center; gap: 0.7rem; padding: 0.55rem 0.7rem; border: 1px dashed var(--gd-paper-line); border-radius: var(--gd-radius-sm); }
@@ -564,6 +566,9 @@ body:has(.gd-screen) .gd-theme--floating:hover, body:has(.gd-screen) .gd-theme--
 .gd-table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
 .gd-table th, .gd-table td { border-bottom: 1px solid var(--gd-line); padding: 0.45rem 0.5rem; text-align: left; vertical-align: top; }
 .gd-table th { font-family: var(--gd-data); font-size: 0.7rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gd-muted); }
+/* a wide table scrolls inside its panel; the first column stays put */
+.gd-table-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.gd-table--sticky th:first-child, .gd-table--sticky td:first-child { position: sticky; left: 0; background: var(--gd-surface); }
 .gd-cell-ok { color: var(--gd-ok); font-weight: 700; }
 .gd-cell-todo { color: var(--gd-faint); }
 .gd-marks span { display: inline-block; min-width: 1.1em; text-align: center; }

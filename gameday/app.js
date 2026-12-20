@@ -149,7 +149,7 @@ function renderJoin(error = "") {
         { class: "gd-join__card" },
         sign(),
         h("h1", { class: "gd-title" }, game.title),
-        h("p", { class: "gd-lede" }, "Nova, l'agente qui fait tourner le Café Licorne, n'a pas ouvert ce matin. Les autres agents savent des choses. À votre équipe de les faire parler."),
+        h("p", { class: "gd-lede" }, "Nova, l’agente qui fait tourner le Café Licorne, n’a pas ouvert ce matin. Les autres agents savent des choses. À votre équipe de les faire parler."),
         form,
       ),
     ),
@@ -179,8 +179,8 @@ function buildWaitView() {
         sign(),
         h("h1", { class: "gd-title" }, game.title),
         wait.team,
-        h("p", { class: "gd-wait__lead" }, "Le Café Licorne n'a pas encore ouvert ses portes."),
-        h("p", { class: "gd-lede" }, "Restez dans la salle principale. Votre écran d'enquête s'ouvrira tout seul au lancement de la prise en main."),
+        h("p", { class: "gd-wait__lead" }, "Le Café Licorne n’a pas encore ouvert ses portes."),
+        h("p", { class: "gd-lede" }, "Restez dans la salle principale. Votre écran d’enquête s’ouvrira tout seul au lancement de la prise en main."),
         wait.clock,
         wait.note,
         wait.error,
@@ -224,7 +224,7 @@ function buildGameView() {
     msgs: h("div", { class: "gd-msgs", "aria-live": "polite", "aria-relevant": "additions" }),
     typing: h("div", { class: "gd-typing", "aria-hidden": "true" }),
     quick: h("div", { class: "gd-quick" }),
-    input: h("textarea", { class: "gd-textarea", maxlength: 400, rows: 1, "aria-label": "Votre message", placeholder: "Écrivez à l'agent…" }),
+    input: h("textarea", { class: "gd-textarea", maxlength: 400, rows: 1, "aria-label": "Votre message", placeholder: "Écrivez à l’agent…" }),
     send: h("button", { class: "gd-btn gd-btn--agent", type: "submit" }),
     chatError: h("p", { class: "gd-error", role: "status" }),
     reveal: h("section", { class: "gd-reveal", "aria-live": "polite", hidden: true }),
@@ -480,7 +480,7 @@ function renderReveal() {
     h("p", { class: "gd-reveal__tag" }, stamp("Nouveau dans le café", "lav")),
     h("div", { class: "gd-reveal__portrait" }, portrait(a.id, { size: 132 })),
     h("h2", { class: "gd-reveal__title" }, `${a.name} pousse la porte`),
-    h("p", { class: "gd-lede" }, "Un nouvel agent vient d'entrer au Café Licorne. Il sait peut-être quelque chose : demandez-lui qui il est."),
+    h("p", { class: "gd-lede" }, "Un nouvel agent vient d’entrer au Café Licorne. Il sait peut-être quelque chose : demandez-lui qui il est."),
     h("div", { class: "gd-reveal__actions" }, talk, h("button", { class: "gd-btn", type: "button", onclick: closeReveal }, "Plus tard")),
     h("p", { class: "gd-hand" }, "Méfiez-vous des clients trop aimables…"),
   );
@@ -510,7 +510,7 @@ function renderMessages({ scroll = false } = {}) {
   const list = [...(conversations.get(selected)?.values() ?? [])].sort((x, y) => (x.id < y.id ? -1 : 1));
   const empty = ui.msgs.querySelector(".gd-empty");
   if (!list.length) {
-    if (!empty) ui.msgs.append(h("p", { class: "gd-empty" }, a?.available ? "Commencez par lui demander « Qui es-tu ? »." : "Cet agent n'est pas encore disponible."));
+    if (!empty) ui.msgs.append(h("p", { class: "gd-empty" }, a?.available ? "Commencez par lui demander « Qui es-tu ? »." : "Cet agent n’est pas encore disponible."));
     return;
   }
   empty?.remove();
@@ -543,7 +543,7 @@ function renderCompose() {
       h("h2", {}, a ? a.name : "Agents"),
       a ? h("p", { class: "gd-chat__sub" }, a.introduced ? `${a.role ?? ""} du Café Licorne` : "? Demandez-lui qui il est", " · ", h("span", { class: "gd-online-text" }, "en ligne")) : null,
     ),
-    a ? h("p", { class: "gd-chat__count" }, `${count} message${count > 1 ? "s" : ""} de l'équipe`) : null,
+    a ? h("p", { class: "gd-chat__count" }, `${count} message${count > 1 ? "s" : ""} de l’équipe`) : null,
   );
   if (a?.typing || (a && sending && sendingTo === a.id)) replace(ui.typing, portrait(a.id, { size: 32 }), h("p", { class: "gd-typing__bubble" }, `${a.name} écrit`, h("span", { class: "gd-dots" }, h("i"), h("i"), h("i"))));
   else replace(ui.typing);
@@ -551,7 +551,7 @@ function renderCompose() {
   const waitMs = sendBlockedUntil - Date.now();
   ui.send.disabled = !open || sending || waitMs > 0;
   ui.input.disabled = !open;
-  ui.input.placeholder = a ? `Écrire à ${a.name}…` : "Écrivez à l'agent…";
+  ui.input.placeholder = a ? `Écrire à ${a.name}…` : "Écrivez à l’agent…";
   // always an icon: on a phone the button shows the icon only (gameday.css)
   const label = sending ? "Envoi…" : waitMs > 0 ? `Envoyer (${Math.ceil(waitMs / 1000)} s)` : "Envoyer";
   ui.send.setAttribute("aria-label", label);
@@ -606,7 +606,7 @@ function stepCard(s) {
           const r = await api.answer(g, me.pid, s.id, value);
           const shown = value.length > 40 ? `${value.slice(0, 40)}…` : value;
           if (r.result === "wrong") {
-            stepErrors.set(s.id, `« ${shown} » : pas tout à fait. Réessayez dans 15 s.`);
+            stepErrors.set(s.id, `« ${shown} » : pas tout à fait.`);
             stepFlash.set(s.id, { kind: "wrong", at: Date.now() });
             play("wrong");
           } else if (r.result === "locked") {
@@ -630,7 +630,9 @@ function stepCard(s) {
     input,
     button,
   );
-  const msg = stepErrors.get(s.id) || (locked ? `Bloquée : réessayer dans ${Math.ceil((s.lockedUntil - now) / 1000)} s` : "");
+  // the delay is the live countdown (the button shows the same number)
+  const wait = locked ? `Réessayez dans ${Math.ceil((s.lockedUntil - now) / 1000)} s.` : "";
+  const msg = [stepErrors.get(s.id), wait].filter(Boolean).join(" ");
   return h(
     "article",
     { class: cls, style: flash.style },
@@ -649,7 +651,7 @@ function hintBlock(s) {
   if (s.hintCost === null || s.hintCost === undefined) return null;
   const free = s.hintCost === 0;
   const armed = free || (hintArmed.get(s.id) ?? 0) > Date.now();
-  const label = free ? "Indice gratuit" : armed ? `Confirmer : −${s.hintCost} points pour l'équipe` : `Indice · −${s.hintCost} points`;
+  const label = free ? "Indice gratuit" : armed ? `Confirmer : −${s.hintCost} points pour l’équipe` : `Indice · −${s.hintCost} points`;
   const btn = h("button", { class: `gd-btn gd-btn--hint${armed && !free ? " gd-btn--armed" : ""}`, type: "button", disabled: ts.state.status !== "running" }, icon("bulb", { size: 16 }), label);
   btn.addEventListener("click", async () => {
     if (!armed) {
@@ -707,7 +709,7 @@ function renderSteps() {
         "article",
         { class: "gd-dossier gd-dossier--empty" },
         h("h2", { class: "gd-dossier__title" }, state.status === "ended" ? "Partie terminée" : "Pas encore de dossier"),
-        h("p", {}, state.status === "ended" ? "Regardez l'écran partagé pour le podium." : "Les étapes apparaissent au lancement de chaque challenge."),
+        h("p", {}, state.status === "ended" ? "Regardez l’écran partagé pour le podium." : "Les étapes apparaissent au lancement de chaque challenge."),
       ),
     );
     return;
@@ -813,7 +815,7 @@ function advanceBlock(nextChapter) {
     { class: "gd-advance" },
     h("p", { class: "gd-advance__next" }, icon("lock", { size: 14 }), `Ensuite : ${phaseShort(nextChapter.label)}`),
     btn,
-    h("p", { class: "gd-small" }, "Bloqués ? Ouvrez le challenge suivant : celui-ci reste ouvert et vous pourrez y revenir. Il s'ouvre aussi tout seul quand toutes ses étapes sont validées."),
+    h("p", { class: "gd-small" }, "Bloqués ? Ouvrez le challenge suivant : celui-ci reste ouvert et vous pourrez y revenir. Il s’ouvre aussi tout seul quand toutes ses étapes sont validées."),
   );
 }
 
@@ -955,7 +957,7 @@ function startGame() {
     signature: () => `${cursor}|${ts?.state.phase}|${ts?.chapters?.current}|${ts?.state.status}|${ts?.team.score}`,
     onPause: () => {
       const line = ui?.chatError ?? wait?.error;
-      if (line) line.textContent = "En pause faute d'activité : touchez l'écran pour reprendre.";
+      if (line) line.textContent = "En pause faute d’activité : touchez l’écran pour reprendre.";
     },
     onResume: () => {
       const line = ui?.chatError ?? wait?.error;

@@ -66,7 +66,7 @@ const DONE = {
   extend: "Chrono modifié",
   freeze: "Classement gelé",
   unfreeze: "Classement dégelé",
-  unlock: "Code donné à l'équipe",
+  unlock: "Code donné à l’équipe",
   hint: "Coup de pouce publié",
   note: "Mot des animateurs publié",
   team_upsert: "Équipe enregistrée",
@@ -261,6 +261,13 @@ function toggleProjection() {
 // A team's state in one word: blocked (in the help list), ahead (first with
 // points) or playing. The word is always shown, never the colour alone.
 function teamStatus(teamId, rank, score) {
+  // the game's own state first: no team is « en cours » before it starts
+  const { status, phase } = data.state;
+  const idx = game.phases.findIndex((p) => p.id === phase);
+  const first = game.phases.findIndex((p) => p.selfPaced);
+  const last = game.phases.findLastIndex((p) => p.selfPaced);
+  if (status === "lobby" || idx < 0 || (first >= 0 && idx < first)) return { word: "En attente", kind: "muted" };
+  if (status === "ended" || (last >= 0 && idx > last)) return { word: "Terminée", kind: "muted" };
   const help = data.toHelp.filter((x) => x.teamId === teamId);
   if (help.length) return { word: help.some((x) => x.reason === "stuck") ? "Bloquée" : "Code manquant", kind: "ko" };
   if (rank === 1 && score > 0) return { word: "En avance", kind: "ok" };
@@ -301,7 +308,7 @@ function renderCards() {
       ),
     );
   });
-  replace(ui.cards, data.board.length ? h("ul", { class: "gd-tcards" }, teams) : h("p", { class: "gd-small" }, "Aucune équipe : créez-les dans l'onglet Équipes."));
+  replace(ui.cards, data.board.length ? h("ul", { class: "gd-tcards" }, teams) : h("p", { class: "gd-small" }, "Aucune équipe : créez-les dans l’onglet Équipes."));
 }
 
 const phaseShort = (label) => (label ?? "").split(" : ")[0];
@@ -422,7 +429,7 @@ function renderPacedBoard() {
   const answers = h(
     "details",
     { class: "gd-secret", style: "margin-top:0.5rem" },
-    h("summary", {}, "Réponses de l'enquête"),
+    h("summary", {}, "Réponses de l’enquête"),
     h(
       "ul",
       { class: "gd-feed" },
@@ -480,9 +487,13 @@ function renderBoard() {
     h("th", {}, "Où elle en est"),
     h("th", { class: "gd-controls" }, "Actions"),
   );
+  // a phase without steps (lobby, talks, podium): count the investigation,
+  // like the team cards, rather than an empty « 0/0 »
+  const block = blockSteps();
+  const counted = steps.length ? steps : block;
   const rows = data.board.map((row) => {
     const rec = data.records[row.teamId] ?? {};
-    const done = steps.filter((s) => rec[s.id]?.status === "validated").length;
+    const done = counted.filter((s) => rec[s.id]?.status === "validated").length;
     const help = helpOf(row.teamId);
     const open = firstOpenStep(row.teamId);
     const unlocked = data.unlocks[row.teamId] ?? [];
@@ -499,7 +510,7 @@ function renderBoard() {
         const title = r?.hintUsed ? `${base} · indice acheté` : base;
         return h("td", { class: r?.status === "validated" ? "gd-cell-ok" : "gd-cell-todo", title }, mark);
       }),
-      h("td", {}, `${done}/${steps.length}`, help.length ? h("span", { class: "gd-help" }, ` · à aider (${help.map((x) => (x.reason === "stuck" ? "bloquée" : "code manquant")).join(", ")})`) : null),
+      h("td", {}, steps.length ? `${done}/${steps.length}` : `${done}/${block.length} étapes`, help.length ? h("span", { class: "gd-help" }, ` · à aider (${help.map((x) => (x.reason === "stuck" ? "bloquée" : "code manquant")).join(", ")})`) : null),
       h(
         "td",
         { class: "gd-controls" },
@@ -535,7 +546,7 @@ function renderFeed() {
             ),
           ),
         )
-      : h("p", { class: "gd-small" }, "Rien pour l'instant."),
+      : h("p", { class: "gd-small" }, "Rien pour l’instant."),
   );
 }
 
@@ -546,13 +557,17 @@ function renderStats() {
     ui.stats,
     h("h2", {}, "Messages et coût"),
     h(
-      "table",
-      { class: "gd-table" },
-      h("thead", {}, h("tr", {}, h("th", {}, "Équipe"), game.agents.map((a) => h("th", {}, a.name)))),
+      "div",
+      { class: "gd-table-scroll" },
       h(
-        "tbody",
-        {},
-        data.teams.map((t) => h("tr", {}, h("td", {}, t.name), game.agents.map((a) => h("td", {}, String(counts[t.id]?.[a.id] ?? 0))))),
+        "table",
+        { class: "gd-table gd-table--sticky" },
+        h("thead", {}, h("tr", {}, h("th", {}, "Équipe"), game.agents.map((a) => h("th", {}, a.name)))),
+        h(
+          "tbody",
+          {},
+          data.teams.map((t) => h("tr", {}, h("td", {}, t.name), game.agents.map((a) => h("td", {}, String(counts[t.id]?.[a.id] ?? 0))))),
+        ),
       ),
     ),
     h("p", { class: "gd-small gd-secret" }, `Appels LLM : ${c.calls} · ${c.hitTokens} tokens en cache, ${c.missTokens} hors cache, ${c.outputTokens} en sortie · ≈ ${c.usd.toFixed(3)} $ (tarif heures creuses)`),
@@ -597,11 +612,11 @@ function renderTeams() {
     renderTeams();
   };
   const teamEditor = (t) => {
-    const name = h("input", { class: "gd-input", value: t?.name ?? "", maxlength: 40, "aria-label": "Nom de l'équipe", placeholder: "Nom de l'équipe" });
+    const name = h("input", { class: "gd-input", value: t?.name ?? "", maxlength: 40, "aria-label": "Nom de l’équipe", placeholder: "Nom de l’équipe" });
     const color = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Couleur" }, COLORS.map((c) => h("option", { value: c, selected: c === (t?.color ?? "accent") }, c)));
     const roster = h("textarea", { class: "gd-textarea", rows: 3, "aria-label": "Prénoms prévus, un par ligne", placeholder: "Prénoms prévus, un par ligne" });
     roster.value = (t?.roster ?? []).join("\n");
-    const saveBtn = h("button", { class: "gd-btn gd-btn--primary gd-btn--small", type: "button" }, t ? "Enregistrer" : "Créer l'équipe");
+    const saveBtn = h("button", { class: "gd-btn gd-btn--primary gd-btn--small", type: "button" }, t ? "Enregistrer" : "Créer l’équipe");
     const panel = h("div", { class: "gd-teamedit" });
     // Unsaved edits pause the panel's refresh (see above); « Annuler » drops them.
     const dirty = h("span", { class: "gd-small gd-dirty", hidden: true }, "Modifications non enregistrées");
@@ -627,7 +642,7 @@ function renderTeams() {
         rerender();
       } else {
         saveBtn.disabled = false;
-        saveBtn.textContent = t ? "Enregistrer" : "Créer l'équipe";
+        saveBtn.textContent = t ? "Enregistrer" : "Créer l’équipe";
       }
     });
     // native append would print a null child as "null": drop the empty ones
@@ -674,7 +689,7 @@ function renderTeams() {
         { class: "gd-chips" },
         t.players.map((p) => h("span", { class: "gd-chip" }, p.prenom)),
         expected.map((n) => h("span", { class: "gd-chip gd-chip--expected", title: "Prévu, pas encore connecté" }, n)),
-        !t.players.length && !expected.length ? h("span", { class: "gd-small" }, "Personne pour l'instant") : null,
+        !t.players.length && !expected.length ? h("span", { class: "gd-small" }, "Personne pour l’instant") : null,
       ),
       open ? teamEditor(t) : null,
     );
@@ -704,15 +719,16 @@ function renderTeams() {
             title: data.state.teamsLocked ? "Déverrouillez les équipes pour répartir à nouveau" : "Répartir tous les joueurs à nouveau, équitablement",
             onclick: () => confirm("Répartir à nouveau tous les joueurs ? Les inscrits restent dans leur équipe prévue.") && act("rebalance").then(() => (teamsSig = "")),
           },
-          "⚖ Rééquilibrer",
+          icon("shuffle", { size: 16 }),
+          "Rééquilibrer",
         ),
-        h("button", { class: "gd-btn gd-btn--small", type: "button", onclick: () => act("lock_teams", { locked: !data.state.teamsLocked }) }, data.state.teamsLocked ? "🔒 Déverrouiller" : "Verrouiller"),
+        h("button", { class: "gd-btn gd-btn--small", type: "button", onclick: () => act("lock_teams", { locked: !data.state.teamsLocked }) }, data.state.teamsLocked ? [icon("lock", { size: 16 }), "Déverrouiller"] : "Verrouiller"),
       ),
     ),
     h(
       "p",
       { class: "gd-small", style: "margin:0 0 0.5rem" },
-      `Les joueurs sont placés automatiquement (${data.teamSize ?? 2} par équipe ; une équipe au nom généré s'ouvre quand toutes sont pleines). « Modifier » une équipe pour renommer, déplacer ou retirer un joueur.`,
+      `Les joueurs sont placés automatiquement (${data.teamSize ?? 2} par équipe ; une équipe au nom généré s’ouvre quand toutes sont pleines). « Modifier » une équipe pour renommer, déplacer ou retirer un joueur.`,
       data.state.teamsLocked ? " Équipes verrouillées : « Rééquilibrer » est désactivé." : " Les prénoms en pointillés sont prévus mais pas encore connectés.",
     ),
     data.unassigned.length ? h("p", { class: "gd-help" }, `Sans équipe : ${data.unassigned.map((p) => p.prenom).join(", ")}`) : null,
@@ -729,7 +745,7 @@ function quickSetup() {
   const presets = data.teamPresets ?? [];
   if (!presets.length) return null;
   const names = h("textarea", { class: "gd-textarea", rows: 5, "aria-label": "Inscrits, un prénom par ligne", placeholder: "Inscrits, un prénom par ligne (ordre conservé)" });
-  const count = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Nombre d'équipes" }, presets.map((_, i) => h("option", { value: String(i + 1) }, `${i + 1} équipe${i ? "s" : ""}`)));
+  const count = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Nombre d’équipes" }, presets.map((_, i) => h("option", { value: String(i + 1) }, `${i + 1} équipe${i ? "s" : ""}`)));
   const preview = h("p", { class: "gd-small", role: "status" });
   const list = () => names.value.split("\n").map((x) => x.trim()).filter(Boolean);
   let touched = false;
@@ -761,7 +777,7 @@ function quickSetup() {
     "details",
     { class: "gd-panel", style: "margin-bottom:0.75rem", open: data.teams.length === 0 },
     h("summary", {}, "Préparation rapide : équipes prédéfinies"),
-    h("p", { class: "gd-small" }, "Collez les inscrits : ils sont répartis à tour de rôle, dans l'ordre collé. Ajustez ensuite chaque équipe ci-dessous."),
+    h("p", { class: "gd-small" }, "Collez les inscrits : ils sont répartis à tour de rôle, dans l’ordre collé. Ajustez ensuite chaque équipe ci-dessous."),
     names,
     h("div", { class: "gd-row-actions", style: "margin-top:0.5rem" }, count, go),
     preview,
@@ -778,7 +794,7 @@ function playerRow(p, teamId) {
   });
   const remove = h("button", { class: "gd-btn gd-btn--small", type: "button", "aria-label": `Retirer ${p.prenom}` }, "Retirer");
   remove.addEventListener("click", () => {
-    if (!confirm(`Retirer ${p.prenom} de la partie ? Son écran revient à l'accueil.`)) return;
+    if (!confirm(`Retirer ${p.prenom} de la partie ? Son écran revient à l’accueil.`)) return;
     act("remove_player", { pid: p.pid }).then(() => (teamsSig = ""));
   });
   return h("li", { class: "gd-row-actions", style: "align-items:center" }, h("span", { style: "min-width:6rem" }, p.prenom), moveSelect(p, teamId), rename, remove);
@@ -835,7 +851,7 @@ function renderConversation() {
     const node = messageNode(m, document, names);
     return m.kind === "agent" || m.kind === "fallback" ? h("div", { class: "msg-row" }, portrait(m.agent, { size: 28 }), node) : node;
   };
-  replace(box, list.length ? list.map(bubble) : h("p", { class: "gd-small" }, conv.team ? "Aucun message pour l'instant." : "Créez une équipe pour suivre ses conversations."));
+  replace(box, list.length ? list.map(bubble) : h("p", { class: "gd-small" }, conv.team ? "Aucun message pour l’instant." : "Créez une équipe pour suivre ses conversations."));
   box.scrollTop = keep.atBottom ? box.scrollHeight : keep.top;
 }
 
@@ -887,7 +903,7 @@ async function refresh() {
       loop?.stop();
       replace(
         app,
-        h("p", { class: "gd-lead" }, err.code === "unauthorized" ? "Clé animateur invalide : rouvrez cette page avec …/gameday/host/?g=07#key=VOTRE_CLÉ." : "GAMEDAY_HOST_KEY n'est pas configurée sur Netlify."),
+        h("p", { class: "gd-lead" }, err.code === "unauthorized" ? "Clé animateur invalide : rouvrez cette page avec …/gameday/host/?g=07#key=VOTRE_CLÉ." : "GAMEDAY_HOST_KEY n’est pas configurée sur Netlify."),
       );
       try {
         localStorage.removeItem(KEY_STORAGE);

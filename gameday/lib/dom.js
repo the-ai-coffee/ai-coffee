@@ -40,17 +40,17 @@ export const ERRORS = {
   teams_locked: "Les équipes sont figées : demandez aux animateurs de vous déplacer.",
   game_full: "La partie est complète.",
   phase_closed: "Le chrono de cette phase est terminé.",
-  step_not_visible: "Cette étape n'est pas encore ouverte.",
-  agent_unavailable: "Cet agent n'est pas encore là.",
+  step_not_visible: "Cette étape n’est pas encore ouverte.",
+  agent_unavailable: "Cet agent n’est pas encore là.",
   slow_down: "Doucement : un message toutes les 5 secondes.",
-  phase_quota: "L'agent fait une pause café jusqu'au prochain challenge.",
-  no_next_chapter: "C'est déjà le dernier challenge.",
+  phase_quota: "L’agent fait une pause café jusqu’au prochain challenge.",
+  no_next_chapter: "C’est déjà le dernier challenge.",
   invalid_text: "Message vide ou trop long (400 caractères au plus).",
   invalid_value: "Réponse trop longue.",
   llm_not_configured: "Les agents ne sont pas encore branchés. Prévenez les animateurs.",
   unknown_game: "Partie introuvable : vérifiez le lien.",
   already_validated: "Étape déjà validée par votre équipe.",
-  busy: "Beaucoup d'arrivées en même temps : réessayez dans un instant.",
+  busy: "Beaucoup d’arrivées en même temps : réessayez dans un instant.",
 };
 export const errorText = (err) => ERRORS[err?.code] ?? "Une erreur est survenue. Réessayez.";
 

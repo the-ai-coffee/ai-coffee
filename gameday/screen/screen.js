@@ -104,7 +104,7 @@ function render() {
   replace(
     ui.board,
     h("h2", { class: "gd-screen__h2" }, "Classement"),
-    st.frozen ? h("p", { class: "gd-frozen" }, "Classement gelé jusqu'au podium") : null,
+    st.frozen ? h("p", { class: "gd-frozen" }, "Classement gelé jusqu’au podium") : null,
     podium(data.board, colorOf),
     data.board.length
       ? h("ol", { class: "gd-board" }, data.board.map((r, i) => boardRow(r, i, colorOf)))
@@ -137,7 +137,7 @@ function render() {
       h("h2", { class: "gd-screen__h2" }, "En direct du café"),
       events.length
         ? h("ol", { class: "gd-live__list" }, events.slice(0, 8).map((e) => h("li", { class: `gd-live__item gd-live__item--${e.type}` }, h("span", {}, e.text))))
-        : h("p", { class: "gd-small" }, "Les validations s'afficheront ici."),
+        : h("p", { class: "gd-small" }, "Les validations s’afficheront ici."),
     ),
   );
 }
