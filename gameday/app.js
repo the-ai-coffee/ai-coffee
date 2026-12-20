@@ -6,7 +6,8 @@ import { cleanPseudo } from "../quiz/lib/pseudo.js";
 import { ApiError, api } from "./lib/api.js";
 import { messageNode } from "./lib/chat.js";
 import { GAMEDAY_DELAYS, clockText } from "./lib/clock.js";
-import { cupLogo, errorText, h, icon, ordinal, replace, teamPicto } from "./lib/dom.js";
+import { cupLogo, errorText, h, icon, ordinal, replace, teamPicto, tokenColor } from "./lib/dom.js";
+import { fireworks, prefersReducedMotion } from "./lib/fireworks.js";
 import { portrait } from "./lib/portraits.js";
 import { themeToggle } from "./lib/theme.js";
 import { play, soundToggle, unlockOnGesture } from "./lib/sound.js";
@@ -802,6 +803,95 @@ function renderAll(opts) {
   renderTabs();
 }
 
+// ---------- the team brought Nova back: a 20-second fireworks show ----------
+
+const FETE_MS = 20_000;
+let fete = null; // { root, show, restoreFocus, onKey }
+
+/** Once per device and per finish (a restarted game can be finished again). */
+function feteKey(finished) {
+  return `${STORAGE}-fete-${ts.team.id}-${finished.at}`;
+}
+
+function seenFete(finished) {
+  try {
+    return localStorage.getItem(feteKey(finished)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberFete(finished) {
+  try {
+    localStorage.setItem(feteKey(finished), "1");
+  } catch {
+    /* private mode: it may play again after a reload */
+  }
+}
+
+function closeFete() {
+  if (!fete) return;
+  const { root, show, restoreFocus, onKey } = fete;
+  fete = null;
+  show.stop();
+  document.removeEventListener("keydown", onKey);
+  root.classList.add("gd-fete--out");
+  // the fade-out is 0.01 ms with reduced motion: remove right after it either way
+  setTimeout(() => root.remove(), prefersReducedMotion() ? 0 : 400);
+  if (restoreFocus?.isConnected) restoreFocus.focus();
+}
+
+/**
+ * Full-screen fireworks over the game, with a card that names the team and
+ * its arrival rank. The card stays until closed (button, Échap, or a click
+ * outside it); the sky empties on its own after FETE_MS. Reduced motion:
+ * the card alone, with a still golden halo.
+ */
+function celebrate(finished) {
+  if (fete || seenFete(finished)) return;
+  rememberFete(finished);
+  const first = finished.rank === 1;
+  const sky = h("canvas", { class: "gd-fete__sky", "aria-hidden": "true" });
+  const close = h("button", { class: "gd-btn gd-btn--primary", type: "button" }, "Continuer l'enquête");
+  const card = h(
+    "div",
+    { class: "gd-fete__card", role: "dialog", "aria-modal": "true", "aria-labelledby": "gd-fete-title", "aria-describedby": "gd-fete-text" },
+    h("div", { class: "gd-fete__badge" }, teamPicto(ts.team.color, { size: 44 })),
+    h("p", { class: "gd-kicker" }, `Mission accomplie · ${ts.team.name}`),
+    h("h2", { class: "gd-fete__title", id: "gd-fete-title" }, "Nova est de retour\u00a0!"),
+    h(
+      "p",
+      { class: "gd-fete__text", id: "gd-fete-text" },
+      // team names are often plural (« Les Baobabs »): no verb to agree with them
+      first ? "Vous êtes la première équipe à ramener Nova au Café Licorne." : `Vous êtes la ${finished.rank}e équipe à ramener Nova au Café Licorne.`,
+    ),
+    h("p", { class: "gd-fete__score" }, h("span", {}, String(ts.team.score)), " points"),
+    h("p", { class: "gd-small" }, "Les challenges encore ouverts rapportent toujours des points. Rendez-vous sur l'écran partagé pour le podium."),
+    close,
+  );
+  const root = h("div", { class: `gd-fete${first ? " gd-fete--first" : ""}`, style: `--team:${tokenColor(ts.team.color)}` }, sky, card);
+  document.body.append(root);
+  const onKey = (e) => {
+    if (e.key === "Escape") closeFete();
+    // keep Tab on the only control while the dialog is open
+    if (e.key === "Tab") {
+      e.preventDefault();
+      close.focus();
+    }
+  };
+  close.addEventListener("click", closeFete);
+  root.addEventListener("click", (e) => e.target === root && closeFete());
+  document.addEventListener("keydown", onKey);
+  const show = fireworks(sky, {
+    durationMs: FETE_MS,
+    // the team's colour most, then the café's gold, turquoise, lavender and green
+    colors: [tokenColor(ts.team.color), "var(--gd-c-accent)", "var(--gd-agent)", "var(--gd-lav)", "var(--gd-ok)"],
+  });
+  fete = { root, show, restoreFocus: document.activeElement, onKey };
+  close.focus();
+  play("fanfare");
+}
+
 // ---------- polling and actions ----------
 
 function absorb(messages) {
@@ -846,6 +936,7 @@ async function tick() {
       if (!ui) buildGameView();
       renderAll({ scroll: added });
     }
+    if (ts.team.finished) celebrate(ts.team.finished);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404 && err.code === "unknown_player") {
       store.clear();
@@ -928,7 +1019,7 @@ function startGame() {
     table: GAMEDAY_DELAYS,
     tick,
     status: () => (ts?.agents.some((a) => a.typing) ? "typing" : (ts?.state.status ?? "lobby")),
-    signature: () => `${cursor}|${ts?.state.phase}|${ts?.chapters?.current}|${ts?.state.status}|${ts?.team.score}`,
+    signature: () => `${cursor}|${ts?.state.phase}|${ts?.chapters?.current}|${ts?.state.status}|${ts?.team.score}|${ts?.team.finished?.at ?? ""}`,
     onPause: () => {
       const line = ui?.chatError ?? wait?.error;
       if (line) line.textContent = "En pause faute d'activité : touchez l'écran pour reprendre.";

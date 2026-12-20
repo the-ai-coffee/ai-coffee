@@ -79,9 +79,11 @@ Le roster des inscrits **n'est jamais commité** : il se saisit dans le dashboar
 | ~20:15 | Enquête : Échauffement, Challenges 1 à 4, Boss final, chaque équipe à son rythme | ouvrir les salles de sous-groupe | rappeler « Qui es-tu ? » ; surveiller la colonne « Challenge » et « à aider » (6 min sans étape) ; « Donner le code » si une équipe le réclame ; passer dans les salles des équipes en retard |
 | ~21:50 | (gel du classement) | salles | le classement se gèle seul |
 | ~22:05 | Présentations et vote | salle principale | — |
-| ~22:17 | Podium | salle principale | « Dégeler le classement », puis exporter |
+| ~22:17 | Podium | salle principale | « Dégeler le classement » : l'écran public lance la cérémonie (3e, 2e, roulement, puis l'équipe gagnante sous un feu d'artifice). « Rejouer la révélation » la relance. Puis exporter |
 
 Les joueurs sont en salle de sous-groupe et ne voient pas l'écran partagé : le chrono, leur rang et « Le mot des animateurs » s'affichent aussi sur leur écran d'équipe.
+
+**Fin du jeu** : une équipe qui valide toutes les étapes du dernier challenge (« Ramener Nova ») a fini. Son écran joue un feu d'artifice de 20 s avec son rang d'arrivée (1re, 2e… équipe à ramener Nova), une seule fois par appareil ; le fil « En direct » l'annonce (masqué pendant le gel, comme les autres événements). Avec « réduire les animations » activé sur l'appareil, seule la carte s'affiche, sans particules.
 
 **Indices payants** : chaque carte d'étape propose son indice contre 30 % de ses points (arrondis à la dizaine), confirmé en deux clics et visible par toute l'équipe. Le coût est retiré du score, même si l'étape n'est pas validée ensuite. Le dashboard marque 💡 les indices achetés. « Coup de pouce » reste gratuit : c'est le geste de l'animateur.
 

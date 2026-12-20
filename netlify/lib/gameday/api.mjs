@@ -22,6 +22,8 @@ export const MAX_ANSWER = 200;
 export const MAX_NOTE = 200;
 export const STUCK_SEC = 360;
 export const EVENTS_ON_SCREEN = 8;
+// The podium ceremony names at most this many teams (ties can push past three).
+export const CEREMONY_MAX = 5;
 export const MAX_MESSAGE = 400;
 export const RATE_MS = 5000;
 export const PHASE_QUOTA = 150;
@@ -67,6 +69,7 @@ const INITIAL_STATE = Object.freeze({
   hostNote: null,
   teamsLocked: false,
   autoAdvance: true, // a phase hands over to the next one on its own (see settle)
+  ceremonyAt: null, // ms; « Rejouer la révélation » bumps it so the public screen plays the podium again
 });
 
 const rndHex = (n) => {
@@ -143,6 +146,8 @@ export function createApi({
     // seat assignment: its conditional write serialises joins and rebalances
     assign: (g) => `games/${g}/assign`,
     cost: (g) => `games/${g}/cost`,
+    // the teams that finished the last chapter, in arrival order (see finishGame)
+    finishers: (g) => `games/${g}/finishers`,
   };
 
   const getJSON = (key) => store.get(key, { type: "json" });
@@ -247,6 +252,37 @@ export function createApi({
     return opened;
   }
 
+  /**
+   * Records that a team validated every step of the block's last chapter
+   * (« ramener Nova »): once, in arrival order, with an event for the feed.
+   * Returns the team's arrival rank, or null when it was already recorded.
+   */
+  async function finishGame(g, t, state, teamName) {
+    let rank = null;
+    await update(
+      k.finishers(g),
+      (f) => {
+        // a list from an earlier run of the block (the host restarted it) starts over
+        const teams = f.block === state.startedAt ? f.teams : [];
+        if (teams.some((x) => x.teamId === t)) return null;
+        rank = teams.length + 1;
+        return { block: state.startedAt, teams: [...teams, { teamId: t, at: now() }] };
+      },
+      { block: null, teams: [] },
+    );
+    if (rank !== null) {
+      const place = rank === 1 ? "1re équipe" : `${rank}e équipe`;
+      await addEvent(g, { type: "finished", teamId: t, rank, text: `${teamName ?? "Une équipe"} : Nova est de retour ! (${place})` });
+    }
+    return rank;
+  }
+
+  /** teamId → { rank, at } for the teams that finished the game, in arrival order. */
+  async function readFinishers(g) {
+    const f = await getJSON(k.finishers(g));
+    return new Map((f?.teams ?? []).map((x, i) => [x.teamId, { rank: i + 1, at: x.at }]));
+  }
+
   /** The chapters of the block a team is in, for its screen: opened ones and their progress. */
   function chaptersOf(game, view, records) {
     const ids = view.phase ? blockOf(game, view.phase) : null;
@@ -271,7 +307,11 @@ export function createApi({
   async function enterPhase(g, game, state, phase, atMs) {
     // inside a self-paced block, the whole block starts: its first phase, its total length
     const block = blockOf(game, phase.id);
-    if (block) phase = { ...game.phases.find((p) => p.id === block[0]), durationSec: blockDurationSec(game, phase.id) };
+    if (block) {
+      phase = { ...game.phases.find((p) => p.id === block[0]), durationSec: blockDurationSec(game, phase.id) };
+      // a new run of the block: nobody has brought Nova back yet
+      await store.delete(k.finishers(g));
+    }
     const next = { ...state, ...startPhase(phase, atMs) };
     if (phase.durationSec === 0) next.status = "ended";
     // Leaving the first phase (the lobby) fixes the teams; the host can still move players.
@@ -337,6 +377,37 @@ export function createApi({
     const board = await liveBoard(g, game, await readTeams(g));
     await store.setJSON(k.board(g), board);
     return board;
+  }
+
+  /**
+   * The podium ceremony for the public screen: in the game's last phase, once
+   * the board is unfrozen, the teams ranked 1 to 3 (ties included), lowest
+   * place first so the screen can reveal them in order, with their players'
+   * first names and their arrival rank; then the other teams (2 to 8 teams
+   * play). `id` changes when the host asks to
+   * replay it. Null outside the ceremony.
+   */
+  async function ceremonyOf(g, game, state, board) {
+    if (state.phase !== game.phases.at(-1)?.id || state.frozenBoard !== null) return null;
+    const rows = board.filter((r) => r.rank <= 3).slice(0, CEREMONY_MAX);
+    if (!rows.length) return null;
+    const [players, finishers] = await Promise.all([readAll(k.players(g)), readFinishers(g)]);
+    const roster = players.map((p) => p.value).sort((a, b) => (a.joinedAt < b.joinedAt ? -1 : 1));
+    return {
+      id: `${state.startedAt}:${state.ceremonyAt ?? 0}`,
+      podium: rows
+        .map((r) => ({
+          teamId: r.teamId,
+          name: r.name,
+          rank: r.rank,
+          score: r.score,
+          players: roster.filter((p) => p.teamId === r.teamId).map((p) => p.prenom),
+          finished: finishers.get(r.teamId)?.rank ?? null,
+        }))
+        .reverse(),
+      // the rest of the ranking (up to 8 teams in a game), shown under the podium
+      others: board.filter((r) => !rows.includes(r)).map(({ teamId, name, rank, score }) => ({ teamId, name, rank, score })),
+    };
   }
 
   function publicState(state, nowMs) {
@@ -480,6 +551,12 @@ export function createApi({
       const next = { ...state, frozenBoard: null, frozenAt: null };
       await writeState(g, next);
       await refreshBoard(g, game);
+      return publicState(next, now());
+    },
+    async replay_ceremony({ g, game, state }) {
+      if (state.phase !== game.phases.at(-1)?.id) throw new HttpError(409, "not_podium");
+      const next = { ...state, ceremonyAt: now() };
+      await writeState(g, next);
       return publicState(next, now());
     },
     async note({ g, body, state }) {
@@ -650,7 +727,7 @@ export function createApi({
       const player = await requirePlayer(g, url.searchParams.get("pid"));
       const t = player.teamId;
       const nowMs = now();
-      const [team, state, records, flags, typing, board, msgList] = await Promise.all([
+      const [team, state, records, flags, typing, board, msgList, finishers] = await Promise.all([
         requireTeam(g, t),
         readState(g, game),
         readRecords(g, t),
@@ -658,6 +735,7 @@ export function createApi({
         readAll(k.typings(g, t)),
         getJSON(k.board(g)),
         store.list({ prefix: k.teamMsgs(g, t) }),
+        readFinishers(g),
       ]);
 
       // Messages after the cursor, plus the very recent ones (see RESEND_MS).
@@ -717,6 +795,8 @@ export function createApi({
           rank: frozen ? null : (board?.find((row) => row.teamId === t)?.rank ?? null),
           // teams open while players join: the count the rank is out of
           of: board?.length ?? null,
+          // the team brought Nova back: its arrival rank (1 = first), for the fireworks
+          finished: finishers.get(t) ?? null,
         },
         me: { prenom: player.prenom },
         state: publicState(state, nowMs),
@@ -777,13 +857,18 @@ export function createApi({
           // the event, the board and the next chapter are independent: write them together
           const team = await getJSON(k.team(g, t));
           const done = { ...records, [step.id]: out.record };
-          const chapterDone = view.next && step.phase === view.phase && game.steps.filter((s) => s.phase === view.phase).every((s) => done[s.id]?.status === "validated");
+          const phaseDone = step.phase === view.phase && game.steps.filter((s) => s.phase === view.phase).every((s) => done[s.id]?.status === "validated");
+          const chapterDone = view.next && phaseDone;
+          // the block's last chapter done: the team has finished the game
+          const gameDone = !view.next && phaseDone && blockOf(game, step.phase)?.at(-1) === step.phase;
           await Promise.all([
             addEvent(g, { type: "validated", teamId: t, stepId: step.id, points: step.points, text: `${team?.name ?? "Une équipe"} valide une étape (+${step.points})` }),
             refreshBoard(g, game),
             // the whole chapter done: the next one opens on its own
             chapterDone ? openChapter(g, game, t, state, view.next, team?.name) : null,
           ]);
+          // after the step's own event, so the feed reads in order
+          if (gameDone) await finishGame(g, t, state, team?.name);
         }
         return respond();
       }
@@ -975,11 +1060,12 @@ export function createApi({
       return {
         state: publicState(state, now()),
         chapters,
+        ceremony: await ceremonyOf(g, game, state, board ?? []),
         board: state.frozenBoard ?? board ?? [],
         // only score events: leaks and LLM errors are for the host; while
         // frozen, later points would give the hidden ranking away
         events: events
-          .filter((e) => e.type === "validated" || e.type === "chapter")
+          .filter((e) => e.type === "validated" || e.type === "chapter" || e.type === "finished")
           .filter((e) => state.frozenBoard === null || Date.parse(e.at) < (state.frozenAt ?? 0))
           .slice(-EVENTS_ON_SCREEN)
           .map(({ at, type, teamId, points, text }) => ({ at, type, teamId, points, text })),

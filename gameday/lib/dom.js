@@ -40,6 +40,7 @@ export const ERRORS = {
   teams_locked: "Les équipes sont figées : demandez aux animateurs de vous déplacer.",
   game_full: "La partie est complète.",
   phase_closed: "Le chrono de cette phase est terminé.",
+  not_podium: "La révélation se rejoue seulement pendant le podium.",
   step_not_visible: "Cette étape n'est pas encore ouverte.",
   agent_unavailable: "Cet agent n'est pas encore là.",
   slow_down: "Doucement : un message toutes les 5 secondes.",
