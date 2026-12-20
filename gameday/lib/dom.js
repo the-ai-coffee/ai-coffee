@@ -124,6 +124,8 @@ const TEAM_PICTOS = Object.freeze({
   "accent-soft": "M2 20 9 8l4 6 3-4 6 10z", // mountain
   ink: "M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z", // star
   "ink-3": "M5 19C5 10 11 5 20 4c-1 9-6 15-15 15zM5 19l8-8", // leaf
+  rose: "M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z", // heart
+  olive: "M12 2 21 12 12 22 3 12z", // diamond
 });
 
 /** The team's pictogram, filled with its colour. */

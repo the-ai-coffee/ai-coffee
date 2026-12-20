@@ -112,6 +112,9 @@ export function validateGame(game, agents) {
   if (game.teamSize !== undefined && !(Number.isInteger(game.teamSize) && game.teamSize >= 1 && game.teamSize <= 10)) {
     err("Jeu : teamSize doit être un entier entre 1 et 10");
   }
+  if (game.maxTeams !== undefined && !(Number.isInteger(game.maxTeams) && game.maxTeams >= 1 && game.maxTeams <= 8)) {
+    err("Jeu : maxTeams doit être un entier entre 1 et 8 (une couleur par équipe)");
+  }
   const generated = NAME_NOUNS.flatMap((n) => NAME_ADJECTIVES.map((a) => normalizeAnswer(`Les ${n} ${a}`)));
   for (const st of steps) {
     if (!Array.isArray(st.accept)) continue;

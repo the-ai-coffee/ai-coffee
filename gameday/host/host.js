@@ -11,7 +11,7 @@ import { themeToggle } from "../lib/theme.js";
 
 const g = new URLSearchParams(location.search).get("g") ?? "07";
 const KEY_STORAGE = "aic-gameday-hostkey";
-const COLORS = ["accent", "accent-soft", "espresso", "ink", "ink-2", "ink-3"];
+const COLORS = ["accent", "accent-soft", "espresso", "ink", "ink-2", "ink-3", "rose", "olive"];
 const STATUS_LABEL = { lobby: "avant la partie", running: "en cours", paused: "en pause", ended: "terminée" };
 const app = document.getElementById("app");
 
@@ -599,6 +599,14 @@ function renderTeams() {
     panel.append(...parts.filter(Boolean));
     return panel;
   };
+  // a team of one with someone free to join it elsewhere: worth a rebalance
+  const soloWarning = () => {
+    const connected = data.teams.reduce((n, t) => n + t.players.length, 0);
+    const solo = data.teams.filter((t) => t.players.length === 1 && !t.roster.length);
+    if (!solo.length || connected < 2 || data.state.teamsLocked) return null;
+    const names = solo.map((t) => `${t.name} (${t.players[0].prenom})`).join(", ");
+    return h("p", { class: "gd-help" }, `Équipe d'un seul joueur : ${names}. Pensez à « Rééquilibrer » avant de lancer.`);
+  };
   const teamRow = (t) => {
     const open = openTeams.has(t.id);
     const toggle = h("button", { class: "gd-btn gd-btn--small", type: "button", "aria-expanded": String(open) }, open ? "Fermer" : "Modifier");
@@ -662,10 +670,11 @@ function renderTeams() {
     h(
       "p",
       { class: "gd-small", style: "margin:0 0 0.5rem" },
-      `Les joueurs sont placés automatiquement (${data.teamSize ?? 2} par équipe ; une équipe au nom généré s'ouvre quand toutes sont pleines). « Modifier » une équipe pour renommer, déplacer ou retirer un joueur.`,
+      `Les joueurs sont placés automatiquement (${data.teamSize ?? 2} par équipe ; une équipe au nom généré s'ouvre quand toutes sont pleines, ${data.maxTeams ?? 8} équipes au plus, puis les équipes grandissent). « Modifier » une équipe pour renommer, déplacer ou retirer un joueur.`,
       data.state.teamsLocked ? " Équipes verrouillées : « Rééquilibrer » est désactivé." : " Les prénoms en pointillés sont prévus mais pas encore connectés.",
     ),
     data.unassigned.length ? h("p", { class: "gd-help" }, `Sans équipe : ${data.unassigned.map((p) => p.prenom).join(", ")}`) : null,
+    soloWarning(),
     h("ul", { class: "gd-teamrows" }, data.teams.map(teamRow)),
     h("div", { class: "gd-row-actions", style: "margin-top:0.5rem" }, addBtn),
     addOpen ? teamEditor(null) : null,

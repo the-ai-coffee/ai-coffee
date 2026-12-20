@@ -8,8 +8,10 @@ import { normalizeAnswer } from "../../../gameday/lib/normalize.js";
 
 /** Players per team before a new team opens, unless the game sets `teamSize`. */
 export const TEAM_SIZE = 2;
-/** Colour tokens a team can take, in turn (same list as the host editor). */
-export const TEAM_COLORS = Object.freeze(["accent", "espresso", "ink-2", "accent-soft", "ink", "ink-3"]);
+/** Teams the server opens at most, unless the game sets `maxTeams`. */
+export const MAX_TEAMS = 8;
+/** Colour tokens a team can take, in turn (same list as the host editor): one per team up to MAX_TEAMS. */
+export const TEAM_COLORS = Object.freeze(["accent", "espresso", "ink-2", "accent-soft", "ink", "ink-3", "rose", "olive"]);
 
 // « Les <nom> <adjectif> »: every word masculine plural, so any pair agrees.
 export const NAME_NOUNS = Object.freeze([
@@ -25,6 +27,9 @@ const TEAM_ID_MAX = 40;
 
 /** Team size of a game: its `teamSize` when valid, else TEAM_SIZE. */
 export const teamSizeOf = (game) => (Number.isInteger(game?.teamSize) && game.teamSize >= 1 ? game.teamSize : TEAM_SIZE);
+
+/** Team cap of a game: its `maxTeams` when valid, else MAX_TEAMS. */
+export const maxTeamsOf = (game) => (Number.isInteger(game?.maxTeams) && game.maxTeams >= 1 ? game.maxTeams : MAX_TEAMS);
 
 /** Random integer in [0, n), from an injectable source in [0, 1). */
 const pick = (rng, n) => Math.min(n - 1, Math.floor(rng() * n));
@@ -71,12 +76,14 @@ export const rosterTeamOf = (teams, prenom) => {
  * - A first name on a team's roster joins that team, full or not.
  * - Otherwise the least occupied team with a free seat; a seat counts as
  *   taken by a player, or by a roster name still expected.
- * - When every team is full, a new team (returned in `create`).
+ * - When every team is full, a new team (returned in `create`), unless
+ *   `maxTeams` teams exist: then the least occupied team, which grows past
+ *   `size` (teams of 3, then 4…).
  * `recent` holds the seats given in the last moments, whose player or team
  * blob may not be readable yet: they count as taken, their teams as existing.
  * @returns {{ teamId: string, create: object | null }}
  */
-export function chooseTeam({ teams, players, recent = [], prenom, size, rng = Math.random }) {
+export function chooseTeam({ teams, players, recent = [], prenom, size, maxTeams = MAX_TEAMS, rng = Math.random }) {
   const all = [...teams];
   for (const r of recent) if (r.team && !all.some((t) => t.id === r.team.id)) all.push(r.team);
   const rosterTeam = rosterTeamOf(all, prenom);
@@ -90,11 +97,12 @@ export function chooseTeam({ teams, players, recent = [], prenom, size, rng = Ma
     const expected = (t.roster ?? []).filter((n) => !here.has(normalizeAnswer(n))).length;
     return members.length + expected;
   };
-  const open = all
+  const byOccupancy = all
     .map((t) => ({ t, n: occupancy(t) }))
-    .filter((x) => x.n < size)
     .sort((x, y) => x.n - y.n || x.t.name.localeCompare(y.t.name, "fr"));
+  const open = byOccupancy.filter((x) => x.n < size);
   if (open.length) return { teamId: open[0].t.id, create: null };
+  if (all.length >= maxTeams) return { teamId: byOccupancy[0].t.id, create: null };
   const create = newTeam(all, rng);
   return { teamId: create.id, create };
 }
@@ -110,21 +118,24 @@ function shuffled(list, rng) {
 }
 
 /**
- * Redistributes every player into as few teams as `size` allows, evenly.
+ * Redistributes every player evenly into ⌊players ÷ size⌋ teams (at least
+ * one, at most `maxTeams`), so no one is left alone when it can be helped:
+ * 7 players → 3 teams (3, 2, 2); 25 players → 8 teams (4, 3, 3, 3, 3, 3, 3, 3).
  * Players on a roster stay with their roster team; the others are shuffled
  * and dealt to the least filled team. Existing teams are reused first
  * (those with players or a roster before the others); missing teams are
  * created; existing teams left without players nor roster are removed.
  * @returns {{ moves: { pid: string, teamId: string }[], create: object[], remove: string[], teams: { id: string, pids: string[] }[] }}
  */
-export function rebalancePlan({ teams, players, size, rng = Math.random }) {
+export function rebalancePlan({ teams, players, size, maxTeams = MAX_TEAMS, rng = Math.random }) {
   const fixed = new Map(); // pid → teamId
   for (const p of players) {
     const t = rosterTeamOf(teams, p.prenom);
     if (t) fixed.set(p.pid, t.id);
   }
   const fixedTeams = new Set(fixed.values());
-  const target = players.length ? Math.max(Math.ceil(players.length / size), fixedTeams.size) : 0;
+  const wanted = Math.min(maxTeams, Math.max(1, Math.floor(players.length / size)));
+  const target = players.length ? Math.max(wanted, fixedTeams.size) : 0;
   const rank = (t) => (fixedTeams.has(t.id) ? 0 : (t.roster ?? []).length ? 1 : players.some((p) => p.teamId === t.id) ? 2 : 3);
   const ordered = [...teams].sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name, "fr"));
   // teams holding roster players are always kept, even past the target
