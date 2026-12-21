@@ -6,6 +6,8 @@ import { h, icon } from "./dom.js";
 export const THEME_KEY = "aic-gameday-theme";
 export const THEMES = Object.freeze(["dark", "light"]);
 const DEFAULT_THEME = "dark";
+/** Browser chrome colour per theme: the top bar (--gd-bar). Mirrored in theme-boot.js. */
+export const THEME_COLORS = Object.freeze({ dark: "#211915", light: "#fff9ef" });
 
 const root = () => document.documentElement;
 
@@ -18,6 +20,7 @@ export function applyTheme(theme) {
   const t = THEMES.includes(theme) ? theme : DEFAULT_THEME;
   root().dataset.theme = t;
   root().style.colorScheme = t;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLORS[t]);
   for (const btn of toggles) syncToggle(btn);
   return t;
 }

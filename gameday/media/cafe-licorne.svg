@@ -18,7 +18,7 @@
 <path d="M300 200c-8-2-12-10-10-18s10-12 18-10l6-12 2 14c6 4 6 12 2 16z" fill="#55BFC0" opacity=".9"></path>
 <circle cx="332" cy="250" r="4" fill="#D99A45"></circle>
 <rect x="268" y="300" width="74" height="6" fill="#5A4232"></rect>
-<g transform="translate(60 282)"><rect width="56" height="40" rx="3" fill="#F3E6CF" transform="rotate(-6)"></rect><text x="8" y="16" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="14" fill="#B2483B" transform="rotate(-6)">AVIS DE</text><text x="8" y="32" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="14" fill="#B2483B" transform="rotate(-6)">RECHERCHE</text></g>
-<g transform="translate(150 286)"><rect width="70" height="34" rx="3" fill="#F6E27A" transform="rotate(4)"></rect><text x="8" y="22" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="15" fill="#30231D" transform="rotate(4)">Nova ?!</text></g>
+<g transform="translate(58 282)"><rect width="84" height="40" rx="3" fill="#F3E6CF" transform="rotate(-6)"></rect><text x="42" y="16" text-anchor="middle" textLength="52" lengthAdjust="spacingAndGlyphs" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="14" fill="#B2483B" transform="rotate(-6)">AVIS DE</text><text x="42" y="32" text-anchor="middle" textLength="70" lengthAdjust="spacingAndGlyphs" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="14" fill="#B2483B" transform="rotate(-6)">RECHERCHE</text></g>
+<g transform="translate(160 286)"><rect width="70" height="34" rx="3" fill="#F6E27A" transform="rotate(4)"></rect><text x="8" y="22" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="15" fill="#30231D" transform="rotate(4)">Nova ?!</text></g>
 <rect x="20" y="326" width="360" height="10" rx="3" fill="#5A4232"></rect>
 </svg>
