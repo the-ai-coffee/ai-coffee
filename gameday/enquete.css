@@ -184,9 +184,9 @@ body.gd { font-size: 16px; line-height: 1.45; }
 .gd-score b { font-size: 1.6rem; color: var(--gd-text); }
 .gd-clock { border: 0; background: var(--gd-action); color: var(--gd-action-ink); font-size: 1.7rem; line-height: 1.2; }
 .gd-clock--low { background: var(--gd-ko-strong); color: #14191a; animation: none; }
-.gd-agents__list { gap: 0; }
-.gd-agent { border: 0; border-bottom: 1px solid var(--gd-line); padding: 0.65rem; }
-.gd-agent[aria-pressed="true"] { background: var(--gd-agent-soft); box-shadow: none; }
+.gd-agents__list { gap: 0.25rem; }
+.gd-agent { border: 0; padding: 0.65rem; }
+.gd-agent[aria-pressed="true"] { background: var(--gd-agent-soft); border-color: transparent; box-shadow: none; }
 .gd-agent[aria-pressed="true"] .gd-portrait, .gd-chat__head .gd-portrait { box-shadow: 0 0 0 2px var(--gd-agent); }
 .gd-agent[aria-pressed="true"] .gd-agent__sub { color: var(--gd-text); }
 .gd-agent--new { border: 1px solid var(--gd-action); }
@@ -282,9 +282,9 @@ body.gd { font-size: 16px; line-height: 1.45; }
 .gd-fete__card, .gd-fete__badge { box-shadow: none; }
 
 @media (max-width: 719px) {
-  .gd-agent { gap: 0.9rem; border: 0; border-bottom: 1px solid var(--gd-line); background: none; }
+  .gd-agent { gap: 0.9rem; border: 0; background: none; }
   .gd-agent[aria-pressed="true"] { background: var(--gd-agent-soft); }
-  .gd-agents__list { gap: 0; }
+  .gd-agents__list { gap: 0.25rem; }
   .gd-compose .gd-btn { color: var(--gd-bg); }
   .gd-steps { padding: 0.9rem 0 0; }
   .gd-chapters { padding-inline: 1rem; margin: 0; }
