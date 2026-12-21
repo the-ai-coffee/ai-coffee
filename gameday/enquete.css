@@ -272,6 +272,7 @@ body.gd { font-size: 16px; line-height: 1.45; }
 .gd-spot .gd-stamp { position: static; grid-column: 1 / -1; justify-self: start; background: #14191a; color: #ffffff; }
 @keyframes gd-spot-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
 .gd-live { border: 0; }
+.gd-screen .gd-screen__note { font-size: 1.7rem; } /* read through Meet compression */
 /* host: gauges fill from the bottom, « en cours » stays quiet */
 .gd-gauge__ring { background: linear-gradient(0deg, color-mix(in srgb, var(--c) 45%, var(--gd-surface)) calc(var(--p) * 1%), var(--gd-surface-2) 0); }
 .gd-clock .gd-clock__label { color: inherit; }
