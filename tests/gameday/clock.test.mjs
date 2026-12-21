@@ -68,6 +68,13 @@ test("formatClock prints mm:ss", () => {
   assert.equal(formatClock(null), "--:--");
 });
 
+test("formatClock switches to h:mm:ss from an hour on", () => {
+  assert.equal(formatClock(3599), "59:59");
+  assert.equal(formatClock(3600), "1:00:00");
+  assert.equal(formatClock(6539), "1:48:59");
+  assert.equal(formatClock(36000), "10:00:00");
+});
+
 test("GAMEDAY_DELAYS matches the plan", () => {
   assert.deepEqual(GAMEDAY_DELAYS, {
     team: { lobby: 3000, running: 3000, typing: 2000, paused: 5000, ended: null },

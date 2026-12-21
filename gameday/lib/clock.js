@@ -79,11 +79,17 @@ export function extend(state, deltaSec) {
   return { ...state, durationSec };
 }
 
-/** "13:42"; "--:--" when there is no clock. */
+/**
+ * "13:42" under an hour, "1:48:59" from an hour on (never "108:59", which
+ * reads like a score on a projector); "--:--" when there is no clock.
+ */
 export function formatClock(sec) {
   if (!Number.isFinite(sec)) return "--:--";
   const s = Math.max(0, Math.floor(sec));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  const pad = (n) => String(n).padStart(2, "0");
+  const hours = Math.floor(s / 3600);
+  const minutes = Math.floor((s % 3600) / 60);
+  return hours ? `${hours}:${pad(minutes)}:${pad(s % 60)}` : `${pad(minutes)}:${pad(s % 60)}`;
 }
 
 /**

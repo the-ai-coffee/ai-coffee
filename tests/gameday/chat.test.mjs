@@ -35,8 +35,8 @@ test("hints are signed by the hosts, fallbacks look like agent lines", () => {
 
 test("a cut table says how many rows are shown", () => {
   const doc = fakeDocument();
-  assert.equal(tableNode({ columns: ["a"], rows: [["1"]], total: 7 }, doc).caption.textContent, "1 ligne sur 7 · demandez à l'agent de filtrer ou de trier");
-  assert.equal(tableNode({ columns: ["a"], rows: [["1"], ["2"]], total: 9 }, doc).caption.textContent, "2 lignes sur 9 · demandez à l'agent de filtrer ou de trier");
+  assert.equal(tableNode({ columns: ["a"], rows: [["1"]], total: 7 }, doc).caption.textContent, "1 ligne sur 7 · demandez à l’agent de filtrer ou de trier");
+  assert.equal(tableNode({ columns: ["a"], rows: [["1"], ["2"]], total: 9 }, doc).caption.textContent, "2 lignes sur 9 · demandez à l’agent de filtrer ou de trier");
   assert.equal(tableNode({ label: "Journal", columns: ["a"], rows: [["1"]], total: 1 }, doc).caption.textContent, "Journal");
   const t = tableNode({ columns: ["a", "b"], rows: [["1", "2"]], total: 1 }, doc);
   assert.equal(t.querySelectorAll("th").length, 2);
