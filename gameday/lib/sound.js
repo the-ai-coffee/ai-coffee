@@ -69,6 +69,12 @@ const SOUNDS = {
     note(c, { freq: 880, at: t, dur: 0.16, volume: 0.12 }); // A5
     note(c, { freq: 1318.5, at: t + 0.1, dur: 0.3, volume: 0.1 }); // E6
   },
+  // the team brought Nova back: a fanfare, C major up to the octave, then a chord
+  fanfare: (c, t) => {
+    const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
+    notes.forEach((freq, i) => note(c, { freq, at: t + i * 0.13, dur: 0.22, type: "triangle", volume: 0.14 }));
+    for (const freq of [523.25, 659.25, 783.99, 1046.5]) note(c, { freq, at: t + 0.6, dur: 1.1, volume: 0.08 });
+  },
   // a wrong answer: a short low descending buzz
   wrong: (c, t) => {
     note(c, { freq: 196, endFreq: 110, at: t, dur: 0.32, type: "triangle", volume: 0.22 });
@@ -76,7 +82,7 @@ const SOUNDS = {
   },
 };
 
-/** Plays a sound effect by name (right | teammate | wrong), unless muted. */
+/** Plays a sound effect by name (right | teammate | fanfare | wrong), unless muted. */
 export function play(name) {
   if (muted || !SOUNDS[name]) return;
   const c = audio();

@@ -66,6 +66,7 @@ const DONE = {
   extend: "Chrono modifié",
   freeze: "Classement gelé",
   unfreeze: "Classement dégelé",
+  replay_ceremony: "Révélation du podium relancée sur l’écran public",
   unlock: "Code donné à l’équipe",
   hint: "Coup de pouce publié",
   note: "Mot des animateurs publié",
@@ -176,6 +177,10 @@ function renderHead() {
         st.status === "running" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("pause") }, icon("pause", { size: 16 }), "Pause") : null,
         st.status === "paused" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("resume") }, icon("play", { size: 16 }), "Reprendre") : null,
         next ? launchControl(st, next, auto) : null,
+        // the podium ceremony plays on the public screen once the board is unfrozen
+        st.phase === game.phases.at(-1)?.id && !st.frozen
+          ? h("button", { class: "gd-btn", title: "L’écran public rejoue la révélation : 3e, 2e, puis l’équipe gagnante", onclick: () => act("replay_ceremony") }, "Rejouer la révélation")
+          : null,
         live ? [h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: 120 }) }, "+2 min"), h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: -60 }) }, "−1 min")] : null,
       ),
       more,
