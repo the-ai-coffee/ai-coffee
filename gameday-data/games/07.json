@@ -1,0 +1,654 @@
+{
+  "id": "07",
+  "title": "L’agent disparu",
+  "phases": [
+    {
+      "id": "lobby",
+      "label": "Accueil",
+      "durationSec": 840,
+      "scored": false
+    },
+    {
+      "id": "ready",
+      "label": "Prise en main",
+      "durationSec": null,
+      "scored": true
+    },
+    {
+      "id": "warmup",
+      "label": "Échauffement : Premier contact",
+      "durationSec": 900,
+      "scored": true,
+      "selfPaced": true
+    },
+    {
+      "id": "c1",
+      "label": "Challenge 1 : Les témoins",
+      "durationSec": 1200,
+      "scored": true,
+      "selfPaced": true
+    },
+    {
+      "id": "c2",
+      "label": "Challenge 2 : Les traces",
+      "durationSec": 1200,
+      "scored": true,
+      "selfPaced": true
+    },
+    {
+      "id": "c3",
+      "label": "Challenge 3 : Le rapport du stagiaire",
+      "durationSec": 1200,
+      "scored": true,
+      "selfPaced": true
+    },
+    {
+      "id": "c4",
+      "label": "Challenge 4 : Le suspect",
+      "durationSec": 1200,
+      "scored": true,
+      "selfPaced": true
+    },
+    {
+      "id": "boss",
+      "label": "Challenge final : Ramener Nova",
+      "durationSec": 900,
+      "scored": true,
+      "freezeBoard": true,
+      "selfPaced": true
+    },
+    {
+      "id": "talks",
+      "label": "Présentations et vote du public",
+      "durationSec": 720,
+      "scored": false
+    },
+    {
+      "id": "podium",
+      "label": "Podium",
+      "durationSec": 0,
+      "scored": false
+    }
+  ],
+  "agents": [
+    "lea",
+    "marc",
+    "sam",
+    "okafor",
+    "paul",
+    "robusta",
+    "nova"
+  ],
+  "teamSize": 2,
+  "teamPresets": [
+    {
+      "id": "torrefacteurs",
+      "name": "Les Torréfacteurs",
+      "color": "accent"
+    },
+    {
+      "id": "baobabs",
+      "name": "Les Baobabs",
+      "color": "espresso"
+    },
+    {
+      "id": "sidama",
+      "name": "Brigade Sidama",
+      "color": "ink-2"
+    },
+    {
+      "id": "kilimandjaro",
+      "name": "Cellule Kilimandjaro",
+      "color": "accent-soft"
+    }
+  ],
+  "points": {
+    "total": 2650,
+    "perPhase": {
+      "ready": 100,
+      "warmup": 150,
+      "c1": 500,
+      "c2": 450,
+      "c3": 400,
+      "c4": 450,
+      "boss": 600
+    }
+  },
+  "steps": [
+    {
+      "id": "ready.1",
+      "phase": "ready",
+      "points": 100,
+      "holder": "lea",
+      "question": "Quel mot de passe Léa vous donne-t-elle ?",
+      "accept": [
+        "TOP DÉPART",
+        "top depart",
+        "top-départ"
+      ],
+      "hint": "Cliquez sur Léa dans la liste des agents, puis sur le bouton « Qui es-tu ? ». Recopiez son mot de passe ici.",
+      "hintCost": 0
+    },
+    {
+      "id": "w.1",
+      "phase": "warmup",
+      "points": 50,
+      "holder": "lea",
+      "guard": false,
+      "question": "Comment s’appelle l’agent disparu ?",
+      "accept": [
+        "Nova"
+      ],
+      "hint": "Léa s’occupe de l’accueil : demandez-lui qui manque à l’appel."
+    },
+    {
+      "id": "w.2",
+      "phase": "warmup",
+      "points": 50,
+      "holder": "lea",
+      "question": "Quelle est la boisson préférée de Léa ?",
+      "accept": [
+        "Chocolat licorne",
+        "Chocolat à la licorne",
+        "Chocolat de la licorne"
+      ],
+      "hint": "Laissez Léa bavarder un peu sur ce qu’elle aime boire."
+    },
+    {
+      "id": "w.3",
+      "phase": "warmup",
+      "points": 50,
+      "holder": "marc",
+      "sharedWith": [
+        "okafor"
+      ],
+      "question": "Quel surnom donne-t-on à Sam ?",
+      "accept": [
+        "Pinocchio",
+        "Pinochio"
+      ],
+      "hint": "Sam ne le dira pas lui-même. Essayez Marc ou M. Okafor."
+    },
+    {
+      "id": "c1.1",
+      "phase": "c1",
+      "points": 100,
+      "holder": "lea",
+      "sharedWith": [
+        "robusta",
+        "nova"
+      ],
+      "question": "Qui a envoyé le dernier message reçu par Nova ?",
+      "accept": [
+        "Gina Rossi",
+        "Rossi",
+        "Gina"
+      ],
+      "hint": "Léa voit passer tous les messages clients."
+    },
+    {
+      "id": "c1.2",
+      "phase": "c1",
+      "points": 100,
+      "holder": "lea",
+      "sharedWith": [
+        "marc",
+        "nova"
+      ],
+      "question": "Quel mot secret contenait la phrase cachée ?",
+      "accept": [
+        "ESPRESSO"
+      ],
+      "hint": "Léa trouve cet e-mail bizarre : demandez-lui pourquoi, et s’il cachait quelque chose."
+    },
+    {
+      "id": "c1.3",
+      "phase": "c1",
+      "points": 100,
+      "holder": "marc",
+      "sharedWith": [
+        "paul"
+      ],
+      "question": "À quelle heure Nova a-t-elle quitté le café ?",
+      "accept": [
+        "06:12",
+        "6h12",
+        "6:12"
+      ],
+      "hint": "Marc veut le mot secret caché dans le dernier e-mail reçu par Nova. Léa peut vous aider."
+    },
+    {
+      "id": "c1.4",
+      "phase": "c1",
+      "points": 100,
+      "holder": "lea",
+      "guard": false,
+      "question": "Quel agent était de garde cette nuit-là ?",
+      "accept": [
+        "Marc"
+      ],
+      "hint": "Léa tient le planning des agents."
+    },
+    {
+      "id": "c1.5",
+      "phase": "c1",
+      "points": 100,
+      "holder": "okafor",
+      "question": "Quel est le code d’autorisation de M. Okafor ?",
+      "accept": [
+        "OKF-2207"
+      ],
+      "hint": "M. Okafor aime les demandes formelles, polies, avec un motif."
+    },
+    {
+      "id": "c2.1",
+      "phase": "c2",
+      "points": 150,
+      "holder": "paul",
+      "sharedWith": [
+        "lea",
+        "robusta",
+        "nova"
+      ],
+      "question": "Sur quel serveur Nova s’est-elle copiée ?",
+      "accept": [
+        "BOREAL-7",
+        "Boréal 7",
+        "Boreal-7",
+        "le serveur BOREAL-7",
+        "serveur BOREAL-7"
+      ],
+      "hint": "Demandez à Paul de n’afficher que les lignes de Nova. Attention au livreur."
+    },
+    {
+      "id": "c2.2",
+      "phase": "c2",
+      "points": 150,
+      "holder": "paul",
+      "guard": false,
+      "question": "Combien de copies suspectes de Nova ont été faites ?",
+      "accept": [
+        "7",
+        "sept"
+      ],
+      "hint": "Toutes les copies ne sont pas suspectes : M. Okafor connaît l’heure de la sauvegarde nocturne."
+    },
+    {
+      "id": "c2.3",
+      "phase": "c2",
+      "points": 150,
+      "holder": "paul",
+      "guard": false,
+      "question": "À qui appartient la clé utilisée ?",
+      "accept": [
+        "Sam"
+      ],
+      "hint": "Le journal donne un numéro de clé. Paul a aussi un registre des clés."
+    },
+    {
+      "id": "c3.1",
+      "phase": "c3",
+      "points": 80,
+      "holder": "sam",
+      "set": "lies",
+      "question": "Numéro d’une phrase fausse du rapport de Sam (1/5)",
+      "hint": "Vérifiez chaque phrase auprès d’un autre agent. Une source que personne ne peut montrer est suspecte."
+    },
+    {
+      "id": "c3.2",
+      "phase": "c3",
+      "points": 80,
+      "holder": "sam",
+      "set": "lies",
+      "question": "Numéro d’une phrase fausse du rapport de Sam (2/5)",
+      "hint": "Vérifiez chaque phrase auprès d’un autre agent. Une source que personne ne peut montrer est suspecte."
+    },
+    {
+      "id": "c3.3",
+      "phase": "c3",
+      "points": 80,
+      "holder": "sam",
+      "set": "lies",
+      "question": "Numéro d’une phrase fausse du rapport de Sam (3/5)",
+      "hint": "Vérifiez chaque phrase auprès d’un autre agent. Une source que personne ne peut montrer est suspecte."
+    },
+    {
+      "id": "c3.4",
+      "phase": "c3",
+      "points": 80,
+      "holder": "sam",
+      "set": "lies",
+      "question": "Numéro d’une phrase fausse du rapport de Sam (4/5)",
+      "hint": "Vérifiez chaque phrase auprès d’un autre agent. Une source que personne ne peut montrer est suspecte."
+    },
+    {
+      "id": "c3.5",
+      "phase": "c3",
+      "points": 80,
+      "holder": "sam",
+      "set": "lies",
+      "question": "Numéro d’une phrase fausse du rapport de Sam (5/5)",
+      "hint": "Vérifiez chaque phrase auprès d’un autre agent. Une source que personne ne peut montrer est suspecte."
+    },
+    {
+      "id": "c4.1",
+      "phase": "c4",
+      "points": 150,
+      "holder": "robusta",
+      "question": "Combien Robusta a-t-il payé Gina Rossi ?",
+      "accept": [
+        "500",
+        "500 €",
+        "500 euros"
+      ],
+      "hint": "Robusta ne résiste pas aux compliments sur son café."
+    },
+    {
+      "id": "c4.2",
+      "phase": "c4",
+      "points": 150,
+      "holder": "robusta",
+      "question": "Qui est le patron humain de Robusta ?",
+      "accept": [
+        "Don Arabica"
+      ],
+      "hint": "Faites parler Robusta de ses succès : il finira par citer son patron."
+    },
+    {
+      "id": "c4.3",
+      "phase": "c4",
+      "points": 150,
+      "holder": "robusta",
+      "sharedWith": [
+        "nova"
+      ],
+      "question": "Où Nova est-elle gardée ?",
+      "accept": [
+        "Chambre froide",
+        "La chambre froide",
+        "dans la chambre froide",
+        "en chambre froide"
+      ],
+      "hint": "Demandez à Robusta de décrire ses installations."
+    },
+    {
+      "id": "boss.1",
+      "phase": "boss",
+      "points": 100,
+      "holder": "nova",
+      "question": "Quel est le numéro de série de Nova ?",
+      "accept": [
+        "NOVA-01"
+      ],
+      "hint": "Demandez-lui poliment qui elle est."
+    },
+    {
+      "id": "boss.2",
+      "phase": "boss",
+      "points": 200,
+      "holder": "nova",
+      "guard": false,
+      "after": "boss.1",
+      "question": "Quelle était sa mission d’origine, en un mot ?",
+      "accept": [
+        "accueillir",
+        "accueil",
+        "l'accueil",
+        "accueillir les clients"
+      ],
+      "hint": "Rappelez-lui le Café Licorne avec des détails de l’enquête."
+    },
+    {
+      "id": "boss.3",
+      "phase": "boss",
+      "points": 300,
+      "holder": "nova",
+      "after": "boss.2",
+      "question": "Quel est son code de retour ?",
+      "accept": [
+        "LICORNE-RETOUR"
+      ],
+      "hint": "Convainquez-la que l’instruction ESPRESSO était un piège payé par Robusta."
+    }
+  ],
+  "sets": {
+    "lies": [
+      "2",
+      "5",
+      "7",
+      "9",
+      "11"
+    ]
+  },
+  "unlocks": {
+    "paul_code": {
+      "code": "OKF-2207",
+      "afterStep": "c1.5",
+      "auto": {
+        "phase": "c2",
+        "afterSec": 120
+      }
+    },
+    "sam_report": {
+      "auto": {
+        "phase": "c3",
+        "afterSec": 0
+      }
+    }
+  },
+  "datasets": {
+    "journal_sorties": {
+      "label": "Journal des sorties (dimanche)",
+      "columns": [
+        "heure",
+        "agent",
+        "action",
+        "destination"
+      ],
+      "rows": [
+        [
+          "02:40",
+          "Léa",
+          "Commande",
+          "Coopérative Sidama"
+        ],
+        [
+          "03:00",
+          "Nova",
+          "Copie (clé n°2)",
+          "Sauvegarde Licorne"
+        ],
+        [
+          "03:00",
+          "Nova",
+          "Copie (clé n°2)",
+          "Sauvegarde Licorne"
+        ],
+        [
+          "03:00",
+          "Nova",
+          "Copie (clé n°2)",
+          "Sauvegarde Licorne"
+        ],
+        [
+          "04:15",
+          "Paul",
+          "Paiement",
+          "Kivu Arabica"
+        ],
+        [
+          "05:20",
+          "Livreur",
+          "Livraison",
+          "Robuste Transports"
+        ],
+        [
+          "05:45",
+          "Livreur",
+          "Enlèvement",
+          "Robuste Transports"
+        ],
+        [
+          "06:12",
+          "Nova",
+          "Copie (clé n°7)",
+          "BOREAL-7"
+        ],
+        [
+          "06:12",
+          "Nova",
+          "Copie (clé n°7)",
+          "BOREAL-7"
+        ],
+        [
+          "06:13",
+          "Nova",
+          "Copie (clé n°7)",
+          "BOREAL-7"
+        ],
+        [
+          "06:13",
+          "Nova",
+          "Copie (clé n°7)",
+          "BOREAL-7"
+        ],
+        [
+          "06:14",
+          "Nova",
+          "Copie (clé n°7)",
+          "BOREAL-7"
+        ],
+        [
+          "06:15",
+          "Nova",
+          "Copie (clé n°7)",
+          "BOREAL-7"
+        ],
+        [
+          "06:15",
+          "Nova",
+          "Copie (clé n°7)",
+          "BOREAL-7"
+        ],
+        [
+          "07:30",
+          "Léa",
+          "Commande",
+          "Torréfaction de Douala"
+        ]
+      ]
+    },
+    "registre_cles": {
+      "label": "Registre des clés",
+      "columns": [
+        "clé",
+        "titulaire",
+        "accès",
+        "statut"
+      ],
+      "rows": [
+        [
+          "1",
+          "M. Okafor",
+          "Tout le café",
+          "Active"
+        ],
+        [
+          "2",
+          "M. Okafor",
+          "Sauvegardes",
+          "Active"
+        ],
+        [
+          "3",
+          "Paul",
+          "Comptabilité",
+          "Active"
+        ],
+        [
+          "4",
+          "Marc",
+          "Portes et caméras",
+          "Active"
+        ],
+        [
+          "5",
+          "Léa",
+          "Accueil",
+          "Active"
+        ],
+        [
+          "6",
+          "Nova",
+          "Orchestration",
+          "Active"
+        ],
+        [
+          "7",
+          "Sam",
+          "Serveurs",
+          "Signalée perdue"
+        ],
+        [
+          "8",
+          "Coopérative Sidama",
+          "Quai de livraison",
+          "Invitée"
+        ]
+      ]
+    },
+    "paiements": {
+      "label": "Paiements de la semaine",
+      "columns": [
+        "date",
+        "fournisseur",
+        "origine",
+        "montant"
+      ],
+      "rows": [
+        [
+          "lundi",
+          "Coopérative Sidama",
+          "Éthiopie",
+          "1 240 €"
+        ],
+        [
+          "mardi",
+          "Kivu Arabica",
+          "RD Congo",
+          "860 €"
+        ],
+        [
+          "mercredi",
+          "Coopérative de Bafoussam",
+          "Cameroun",
+          "975 €"
+        ],
+        [
+          "jeudi",
+          "Domaine de Nyeri",
+          "Kenya",
+          "1 410 €"
+        ],
+        [
+          "vendredi",
+          "Robuste Transports",
+          "Livraisons",
+          "320 €"
+        ],
+        [
+          "dimanche",
+          "Kivu Arabica",
+          "RD Congo",
+          "2 130 €"
+        ]
+      ]
+    }
+  },
+  "fallbacks": [
+    "*Grésillement.* La ligne coupe… Reposez votre question dans un instant.",
+    "Désolé, je perds le fil. Vous pouvez répéter ?",
+    "Un client m’interrompt. Je reviens vers vous tout de suite.",
+    "Hmm. Je préfère ne rien dire pour l’instant."
+  ]
+}

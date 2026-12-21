@@ -239,8 +239,20 @@ The nine slide archetypes (cover, table of contents, definition, impact, flow, c
 
 ## Exception: quiz player phone
 
-The player's phone during the icebreaker quiz (`quiz/index.html`, `quiz/game.css`) uses a playful "Game-show set" theme: purple-to-orange gradient, raised rounded buttons, Geist 800 typography, confetti. Apart from the host screen's result bars (below), this is the only exception to this charter: the host screen shared in Meet, the site and the decks stay sober. The theme uses its own `--game-*` variables and redeclares no token; it respects `prefers-reduced-motion` and never carries a result by colour alone.
+The player's phone during the icebreaker quiz (`quiz/index.html`, `quiz/game.css`) uses a playful "Game-show set" theme: purple-to-orange gradient, raised rounded buttons, Geist 800 typography, confetti. Apart from the host screen's result bars (below), this is one of the two exceptions to this charter (see also the GameDay below): the host screen shared in Meet, the site and the decks stay sober. The theme uses its own `--game-*` variables and redeclares no token; it respects `prefers-reduced-motion` and never carries a result by colour alone.
 
 ## Exception: quiz host screen result bars
 
 On the quiz host screen (`quiz/host/`, styles in `quiz/quiz.css`), the result bars carry colour so the room reads the outcome at a glance: the right answer and concepts the room knows (≥ 70 %) in green (`--result-good`), half-known concepts (40–69 %) in amber (`--result-mid`), concepts to review (< 40 %) in red (`--result-low`), other answers and progress bars in the accent. These `--result-*` variables live in `quiz/quiz.css`, not in the tokens, and apply to bars only: the rest of the host screen stays sober. Every bar also shows its percentage in text.
+
+## Exception: GameDay « L'agent disparu »
+
+The GameDay (`gameday/`) uses the « Pièces à conviction » charter: the Café Licorne has become a scene under investigation. `gameday/gameday.css` holds the layout and components; `gameday/enquete.css`, loaded after it, holds the look.
+
+- **Shapes**: square everywhere, no tilt, no handwriting, no soft shadow. Two motifs carry the theme: numbered evidence markers (each question, and on the café photo of the join screen) and the forensic scale (top of the join card, step progress).
+- **Colours**: dark by default, a cool mineral room (`#12191B`, panels `#1A2326`); light is the same lab by day (`#DFE5E4`, `#F7F9F8`). Marker yellow (`#F5C518`, always with near-black text) is the team and its evidence, blue (`#7FB0FF` dark, `#1F55B5` light) the agents' words, green a validation, red a refusal. The dossier is a pale exhibit sheet in both rooms.
+- **Type**: Chakra Petch for titles, buttons and figures, Barlow for text. Labels are in sentence case.
+- **Portraits**: faceted identity photos (`gameday/lib/portraits.js`). The mascot Lulu is hidden on the public screen and the podium.
+- **Not allowed**: neon, glitch, technical grids.
+
+State tags always carry a word, never a colour alone. A button on every screen switches rooms; the choice is kept per browser (`localStorage`, key `aic-gameday-theme`). Both palettes live in `--gd-*` role variables; team and agent colours stay token names in the content and are remapped through `--gd-c-<token>`, and each team colour also has a pictogram. No token is redeclared. Every animation respects `prefers-reduced-motion`.

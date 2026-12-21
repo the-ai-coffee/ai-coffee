@@ -33,6 +33,12 @@ Préparer, animer et exporter le quiz d'ouverture : voir [`quiz.md`](quiz.md). T
 
 ------
 
+## 🕵️ GameDay
+
+Préparer, animer et exporter le GameDay : voir [`gameday.md`](gameday.md). Contenu : `pnpm gameday:validate`. Agents sans IA en local : `GAMEDAY_LLM=fake pnpm dev`, puis `/gameday/?g=07`, `/gameday/host/?g=07#key=…`, `/gameday/screen/?g=07`. Répétition payante des agents : `pnpm gameday:rehearse` (`DEEPSEEK_API_KEY` dans `.env`).
+
+------
+
 ## 🔐 Secrets
 
 Copy `.env.example` to `.env` (gitignored) and fill `NOTION_API_KEY`, or export it from your shell before running `scripts/*.sh`.

@@ -208,3 +208,42 @@ test("pacedLoop survives a throwing signature()", async () => {
     warn.mock.restore();
   }
 });
+
+// ---------- configurable tables (GameDay) ----------
+
+import { GAMEDAY_DELAYS } from "../../gameday/lib/clock.js";
+
+test("a custom table can keep polling in a hidden tab and ignore idleness", () => {
+  assert.equal(
+    nextDelay({ role: "screen", status: "running", hidden: true, table: GAMEDAY_DELAYS, pauseWhenHidden: false }),
+    4000,
+  );
+  assert.equal(
+    nextDelay({ role: "screen", status: "running", idleMs: 3_600_000, table: GAMEDAY_DELAYS, idleLimitMs: Infinity }),
+    4000,
+  );
+  assert.equal(nextDelay({ role: "team", status: "weird", table: GAMEDAY_DELAYS }), 3000, "unknown status → lobby");
+  assert.equal(nextDelay({ role: "player", status: "open" }), 3000, "quiz default unchanged");
+});
+
+test("pacedLoop with pauseWhenHidden: false keeps polling a hidden screen", async () => {
+  const doc = new EventTarget();
+  doc.hidden = true;
+  const armed = [];
+  let ticks = 0;
+  pacedLoop({
+    role: "screen",
+    table: GAMEDAY_DELAYS,
+    idleLimitMs: Infinity,
+    pauseWhenHidden: false,
+    doc,
+    timers: { setTimeout: (fn, ms) => (armed.push(ms), armed.length), clearTimeout: () => {} },
+    now: () => 0,
+    status: () => "running",
+    signature: () => "a",
+    tick: async () => void ticks++,
+  });
+  await flush();
+  assert.equal(ticks, 1);
+  assert.deepEqual(armed, [4000]);
+});

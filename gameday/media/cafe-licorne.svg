@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 340" width="400" height="340" role="img" aria-label="La devanture du Café Licorne la nuit : enseigne lumineuse, store rayé, vitrine éclairée et une silhouette de licorne sur la porte">
+<defs><radialGradient id="glow" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#FFD58A" stop-opacity=".9"></stop><stop offset="1" stop-color="#D99A45" stop-opacity="0"></stop></radialGradient></defs>
+<ellipse cx="200" cy="40" rx="190" ry="60" fill="#E9A64C" opacity=".12"></ellipse>
+<rect x="30" y="60" width="340" height="270" rx="6" fill="#30231D" stroke="#5A4232" stroke-width="3"></rect>
+<rect x="60" y="18" width="280" height="50" rx="10" fill="#171412" stroke="#D99A45" stroke-width="3"></rect>
+<text x="200" y="52" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-weight="700" font-size="28" fill="#F6C878">Café Licorne</text>
+<path d="M30 78h340l-14 34H44z" fill="#D99A45"></path>
+<g fill="#F3E6CF"><path d="M58 78h26l-6 34H52z"></path><path d="M110 78h26l-4 34h-26z"></path><path d="M162 78h26l-2 34h-26z"></path><path d="M214 78h26v34h-26z"></path><path d="M266 78h26l2 34h-26z"></path><path d="M318 78h26l4 34h-26z"></path></g>
+<path d="M44 112c10 10 20 10 30 0 10 10 20 10 30 0 10 10 20 10 30 0 10 10 20 10 30 0 10 10 20 10 30 0 10 10 20 10 30 0 10 10 20 10 30 0 10 10 20 10 30 0 10 10 20 10 30 0 10 10 20 10 30 0 10 10 20 10 32 0" fill="#D99A45"></path>
+<rect x="52" y="140" width="190" height="130" rx="4" fill="#171412" stroke="#8A6A4A" stroke-width="3"></rect>
+<rect x="56" y="144" width="182" height="122" fill="url(#glow)"></rect>
+<path d="M147 144v20" stroke="#8A6A4A" stroke-width="2"></path><path d="M132 164h30l-6 12h-18z" fill="#F6C878"></path>
+<g fill="#30231D"><rect x="76" y="226" width="40" height="34" rx="4"></rect><path d="M116 234h6a6 6 0 0 1 0 12h-6" fill="none" stroke="#30231D" stroke-width="4"></path><rect x="172" y="216" width="18" height="44" rx="3"></rect><rect x="196" y="226" width="22" height="34" rx="3"></rect></g>
+<path d="M96 222c-4-6 4-8 0-14M104 222c-4-6 4-8 0-14" stroke="#F3E6CF" stroke-width="2" fill="none" opacity=".7"></path>
+<text x="148" y="200" text-anchor="middle" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="20" fill="#30231D">ouvert la nuit</text>
+<rect x="262" y="140" width="86" height="180" rx="4" fill="#171412" stroke="#8A6A4A" stroke-width="3"></rect>
+<rect x="272" y="152" width="66" height="70" rx="33" fill="#1E4D50" opacity=".85"></rect>
+<path d="M300 200c-8-2-12-10-10-18s10-12 18-10l6-12 2 14c6 4 6 12 2 16z" fill="#55BFC0" opacity=".9"></path>
+<circle cx="332" cy="250" r="4" fill="#D99A45"></circle>
+<rect x="268" y="300" width="74" height="6" fill="#5A4232"></rect>
+<g transform="translate(58 282)"><rect width="84" height="40" rx="3" fill="#F3E6CF" transform="rotate(-6)"></rect><text x="42" y="16" text-anchor="middle" textLength="52" lengthAdjust="spacingAndGlyphs" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="14" fill="#B2483B" transform="rotate(-6)">AVIS DE</text><text x="42" y="32" text-anchor="middle" textLength="70" lengthAdjust="spacingAndGlyphs" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="14" fill="#B2483B" transform="rotate(-6)">RECHERCHE</text></g>
+<g transform="translate(160 286)"><rect width="70" height="34" rx="3" fill="#F6E27A" transform="rotate(4)"></rect><text x="8" y="22" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="15" fill="#30231D" transform="rotate(4)">Nova ?!</text></g>
+<rect x="20" y="326" width="360" height="10" rx="3" fill="#5A4232"></rect>
+</svg>
