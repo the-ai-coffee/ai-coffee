@@ -7,7 +7,7 @@ export const THEME_KEY = "aic-gameday-theme";
 export const THEMES = Object.freeze(["dark", "light"]);
 const DEFAULT_THEME = "dark";
 /** Browser chrome colour per theme: the top bar (--gd-bar). Mirrored in theme-boot.js. */
-export const THEME_COLORS = Object.freeze({ dark: "#211915", light: "#fff9ef" });
+export const THEME_COLORS = Object.freeze({ dark: "#1a2326", light: "#f7f9f8" });
 
 const root = () => document.documentElement;
 

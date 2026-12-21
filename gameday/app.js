@@ -100,6 +100,9 @@ const phaseLine = (label) => (label ?? "").replace(" : ", " · ");
 /** A state stamp: a word in a tilted frame, never a colour alone. */
 const stamp = (text, kind = "") => h("span", { class: `gd-stamp${kind ? ` gd-stamp--${kind}` : ""}` }, text);
 
+/** Numbered evidence markers standing on the café photo (decorative, wide screens only). */
+const scene = () => h("div", { class: "gd-scene", "aria-hidden": "true" }, ["1", "2", "3"].map((n) => h("span", { class: `gd-scene__mark gd-scene__mark--${n}` }, n)));
+
 /** The sign over the door: logo, house name and « Bientôt ouvert » (the game has not started). */
 const sign = () =>
   h(
@@ -145,6 +148,7 @@ function renderJoin(error = "") {
     h(
       "section",
       { class: "gd-join" },
+      scene(),
       h(
         "div",
         { class: "gd-join__card" },
@@ -174,6 +178,7 @@ function buildWaitView() {
     h(
       "section",
       { class: "gd-join gd-wait" },
+      scene(),
       h(
         "div",
         { class: "gd-join__card" },
