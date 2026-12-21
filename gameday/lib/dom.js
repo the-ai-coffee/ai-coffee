@@ -55,7 +55,7 @@ export const ERRORS = {
 };
 export const errorText = (err) => ERRORS[err?.code] ?? "Une erreur est survenue. Réessayez.";
 
-// ---------- line icons (Café Licorne charter) ----------
+// ---------- line icons (« Pièces à conviction » charter) ----------
 // Each icon is a list of SVG path strings drawn with a 1.8 px stroke on a
 // 24×24 grid. Built with createElementNS from these constants only.
 const ICONS = Object.freeze({

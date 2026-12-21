@@ -1,4 +1,4 @@
-// GameDay team screen (Café Licorne charter): join, then agents | chat |
+// GameDay team screen (« Pièces à conviction » charter): join, then agents | chat |
 // dossier on a computer, the same three as tabs on a phone. Polls team-state
 // at the GAMEDAY_DELAYS cadence; the chat is kept per agent and only grows.
 import { pacedLoop } from "../quiz/lib/pacing.js";

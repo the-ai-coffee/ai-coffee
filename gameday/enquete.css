@@ -2,7 +2,7 @@
    The café has become a scene under investigation: square shapes, a cool
    mineral room, numbered yellow evidence markers and a forensic scale.
    Yellow = the team and its evidence. Blue = the agents' words. Red = a refusal.
-   This file only changes looks; removing its <link> brings the café charter back. */
+   This file only holds the look; layout stays in gameday.css. */
 
 :root,
 [data-theme="dark"] {

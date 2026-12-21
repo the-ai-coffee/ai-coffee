@@ -1,4 +1,4 @@
-// GameDay host console (Café Licorne charter): phase control, team cards,
+// GameDay host console (« Pièces à conviction » charter): phase control, team cards,
 // room progress, live board, help list, conversations and cost. Reads
 // host-state with the host key every 2 s. On a phone, four tabs split it.
 import { pacedLoop } from "../../quiz/lib/pacing.js";
