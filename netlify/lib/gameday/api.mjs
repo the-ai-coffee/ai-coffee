@@ -4,7 +4,7 @@
 // team's data, derived from their secret pid, never from a client parameter.
 
 import { HttpError, json, readBody, requireBearer } from "../shared/http.mjs";
-import { elapsedSec, extend, isOpen, pause, remainingSec, resume, startPhase } from "../../../gameday/lib/clock.js";
+import { elapsedSec, extend, isOpen, pause, remainingMs, remainingSec, resume, startPhase } from "../../../gameday/lib/clock.js";
 import { normalizeAnswer } from "../../../gameday/lib/normalize.js";
 import { buildBoard } from "./board.mjs";
 import { leakedStep } from "./guard.mjs";
@@ -419,6 +419,7 @@ export function createApi({
       phase: state.phase,
       status: state.status,
       remainingSec: remainingSec(state, nowMs),
+      remainingMs: remainingMs(state, nowMs), // exact: pages resync on it without jumps
       frozen: state.frozenBoard !== null,
       hostNote: state.hostNote,
       autoAdvance: state.autoAdvance !== false,

@@ -4,8 +4,8 @@
 // never idles out. On a phone the top three stand on a podium.
 import { pacedLoop } from "../../quiz/lib/pacing.js";
 import { api } from "../lib/api.js";
-import { GAMEDAY_DELAYS, clockText } from "../lib/clock.js";
-import { cupLogo, errorText, h, replace, teamPicto, tokenColor } from "../lib/dom.js";
+import { GAMEDAY_DELAYS, clockText, createCountdown, everySecond } from "../lib/clock.js";
+import { cupLogo, errorText, h, replace, setClock, teamPicto, tokenColor } from "../lib/dom.js";
 import { fireworks, prefersReducedMotion } from "../lib/fireworks.js";
 import { themeToggle } from "../lib/theme.js";
 
@@ -13,7 +13,7 @@ const g = new URLSearchParams(location.search).get("g") ?? "07";
 const app = document.getElementById("app");
 let game = null;
 let data = null;
-let polledAt = 0;
+const countdown = createCountdown();
 let lastRanks = new Map(); // teamId → rank at the previous change
 let moves = new Map(); // teamId → "up" | "down"
 const ui = {};
@@ -22,16 +22,10 @@ const CAFE_ALT = "La devanture du Café Licorne la nuit : enseigne, store rayé,
 const short = (label) => (label ?? "").split(" : ")[0];
 const EVENT_STAMP = { validated: "Étape validée", chapter: "Challenge ouvert", finished: "Nova ramenée" };
 
-function remaining() {
-  const st = data.state;
-  if (st.remainingSec === null) return null;
-  return st.status === "running" ? Math.max(0, st.remainingSec - (Date.now() - polledAt) / 1000) : st.remainingSec;
-}
-
 function renderClock() {
   if (!data) return;
-  const sec = remaining();
-  ui.clock.textContent = clockText(data.state.status, sec) || "--:--";
+  const sec = countdown.seconds();
+  setClock(ui.clock, clockText(data.state.status, sec) || "--:--");
   ui.clockBox.classList.toggle("gd-clock--low", sec !== null && sec <= 120);
 }
 
@@ -310,8 +304,9 @@ function render() {
 }
 
 async function tick() {
+  const sentAt = Date.now();
   data = await api.screenState(g);
-  polledAt = Date.now();
+  countdown.sync(data.state, sentAt);
   // teams can be created during the session: refresh their colours
   if (data.board.some((r) => !game.teams.some((t) => t.id === r.teamId))) game = await api.game(g);
   render();
@@ -354,7 +349,7 @@ async function boot() {
     status: () => data?.state.status ?? "lobby",
     signature: () => JSON.stringify(data),
   });
-  setInterval(renderClock, 1000);
+  everySecond(countdown, renderClock);
 }
 
 boot();

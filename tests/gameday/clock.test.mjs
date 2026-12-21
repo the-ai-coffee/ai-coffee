@@ -1,11 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  createCountdown,
+  everySecond,
   GAMEDAY_DELAYS,
   extend,
   formatClock,
   isOpen,
   pause,
+  remainingMs,
   remainingSec,
   resume,
   startPhase,
@@ -101,4 +104,74 @@ test("clockText labels untimed, paused and idle clocks", async () => {
   assert.equal(clockText("paused", null), "⏸ sans chrono");
   assert.equal(clockText("lobby", null), "");
   assert.equal(clockText("ended", null), "");
+});
+
+// ---------- the countdown shown between two polls ----------
+
+const running = (remainingMs) => ({ status: "running", remainingMs });
+
+test("remainingMs is exact and remainingSec rounds it up", () => {
+  assert.equal(remainingMs(s, s.startedAt + 400), remainingMs(s, s.startedAt) - 400);
+  assert.equal(remainingSec(s, s.startedAt + 400), remainingSec(s, s.startedAt));
+  assert.equal(remainingMs({ status: "lobby" }, 0), null);
+});
+
+test("the countdown shows every second once, whatever the network delays", () => {
+  const END = 100_000; // true end of the phase, on the server
+  const delays = [[40, 40], [900, 20], [10, 700], [300, 300], [1500, 50], [20, 1200]]; // request, answer
+  let t = 0;
+  const countdown = createCountdown(() => t);
+  const shown = [];
+  let poll = 0;
+  let pending = null;
+  for (; t < 40_000; t += 10) {
+    if (t % 4000 === 0) {
+      const [up, down] = delays[poll++ % delays.length];
+      pending = { sentAt: t, state: running(END - (t + up)), at: t + up + down };
+    }
+    if (pending?.at === t) {
+      countdown.sync(pending.state, pending.sentAt);
+      pending = null;
+    }
+    const sec = countdown.seconds();
+    if (sec !== null && sec !== shown.at(-1)?.sec) shown.push({ sec, t });
+  }
+  for (let i = 1; i < shown.length; i++) assert.equal(shown[i].sec, shown[i - 1].sec - 1, "no skip, no step back");
+  for (let i = 2; i < shown.length; i++) assert.equal(shown[i].t - shown[i - 1].t, 1000, "each second lasts one second");
+});
+
+test("the countdown follows an extension, a pause and an untimed phase", () => {
+  let t = 0;
+  const countdown = createCountdown(() => t);
+  assert.equal(countdown.seconds(), null);
+  countdown.sync(running(60_000), 0);
+  t = 10_000;
+  assert.equal(countdown.seconds(), 50);
+  countdown.sync(running(170_000), 10_000);
+  assert.equal(countdown.seconds(), 170);
+  countdown.sync({ status: "paused", remainingMs: 169_500 }, 10_000);
+  t = 60_000;
+  assert.equal(countdown.seconds(), 170);
+  assert.equal(countdown.msToNextSecond(), 1000);
+  countdown.sync(running(169_500), 60_000);
+  assert.equal(countdown.seconds(), 170);
+  assert.equal(countdown.msToNextSecond(), 500);
+  t += 200_000;
+  assert.equal(countdown.seconds(), 0);
+  countdown.sync({ status: "running", remainingMs: null }, t);
+  assert.equal(countdown.seconds(), null);
+});
+
+test("everySecond wakes just after each change of second", () => {
+  let t = 0;
+  const countdown = createCountdown(() => t);
+  countdown.sync(running(10_400), 0);
+  const seen = [];
+  let job = null;
+  everySecond(countdown, () => seen.push(countdown.seconds()), { setTimeout: (fn, ms) => (job = { fn, ms }) });
+  for (let i = 0; i < 4; i++) {
+    t += job.ms + 15; // a timer always fires a little late
+    job.fn();
+  }
+  assert.deepEqual(seen, [10, 9, 8, 7]);
 });

@@ -6,8 +6,8 @@ import { cleanPseudo } from "../quiz/lib/pseudo.js";
 import { ApiError, api } from "./lib/api.js";
 import { messageNode } from "./lib/chat.js";
 import { createConversations, newClientId } from "./lib/conversations.js";
-import { GAMEDAY_DELAYS, clockText } from "./lib/clock.js";
-import { cupLogo, errorText, h, icon, ordinal, replace, teamPicto, tokenColor } from "./lib/dom.js";
+import { GAMEDAY_DELAYS, clockText, createCountdown, everySecond } from "./lib/clock.js";
+import { cupLogo, errorText, h, icon, ordinal, replace, setClock, teamPicto, tokenColor } from "./lib/dom.js";
 import { fireworks, prefersReducedMotion } from "./lib/fireworks.js";
 import { portrait } from "./lib/portraits.js";
 import { themeToggle } from "./lib/theme.js";
@@ -47,7 +47,7 @@ let game = null; // public game: title, phases, agents, teams
 let me = store.get(); // { pid, prenom, teamId }
 let ts = null; // last team-state
 let cursor = "";
-let polledAt = 0;
+const countdown = createCountdown();
 let selected = null; // agent id shown in the chat
 let tab = "agents"; // phone tab: agents | chat | steps
 let chapterTab = null; // chapter shown in the steps panel (self-paced block)
@@ -207,8 +207,8 @@ function renderWait() {
 
 function renderWaitClock() {
   if (!wait || !ts) return;
-  const sec = remainingNow();
-  wait.clock.textContent = Number.isFinite(sec) ? `Ouverture dans ${clockText(ts.state.status, sec)}` : "";
+  const sec = countdown.seconds();
+  setClock(wait.clock, Number.isFinite(sec) ? `Ouverture dans ${clockText(ts.state.status, sec)}` : "");
 }
 
 // ---------- game view ----------
@@ -374,16 +374,10 @@ function renderHeader() {
   renderMenu();
 }
 
-function remainingNow() {
-  if (!ts || ts.state.remainingSec === null) return null;
-  if (ts.state.status !== "running") return ts.state.remainingSec;
-  return Math.max(0, ts.state.remainingSec - (Date.now() - polledAt) / 1000);
-}
-
 function renderClock() {
   if (!ui || !ts) return;
-  const sec = remainingNow();
-  ui.clockText.textContent = clockText(ts.state.status, sec) || "--:--";
+  const sec = countdown.seconds();
+  setClock(ui.clockText, clockText(ts.state.status, sec) || "--:--");
   ui.clock.classList.toggle("gd-clock--low", sec !== null && sec <= 120);
 }
 
@@ -936,6 +930,7 @@ function absorb(messages) {
 
 async function tick() {
   try {
+    let sentAt = Date.now();
     let next = await api.teamState(g, me.pid, cursor);
     if (ts && next.team.id !== ts.team.id) {
       // The host moved this player: drop the old team's chat and load the
@@ -944,9 +939,10 @@ async function tick() {
       unread.clear();
       shownAgent = null;
       cursor = "";
+      sentAt = Date.now();
       next = await api.teamState(g, me.pid, "");
     }
-    polledAt = Date.now();
+    countdown.sync(next.state, sentAt);
     if (ts && next.team.id === ts.team.id && teammateValidated(ts.steps, next.steps)) play("teammate");
     const added = absorb(next.messages);
     cursor = next.cursor || cursor;
@@ -1058,11 +1054,11 @@ function startGame() {
   });
 }
 
-// one-second refresh for the clock and the lock countdowns
+everySecond(countdown, () => (wait ? renderWaitClock() : renderClock()));
+
+// one-second refresh for the lock countdowns
 setInterval(() => {
-  if (wait) return void renderWaitClock();
-  if (!ts || !ui) return;
-  renderClock();
+  if (wait || !ts || !ui) return;
   const now = Date.now();
   if (ts.steps.some((s) => s.lockedUntil > now - 1000) || sendBlockedUntil > now - 1000) {
     renderCompose();
