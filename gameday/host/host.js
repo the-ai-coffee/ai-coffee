@@ -7,6 +7,7 @@ import { messageNode } from "../lib/chat.js";
 import { GAMEDAY_DELAYS, clockText } from "../lib/clock.js";
 import { cupLogo, errorText, h, icon, replace, teamPicto, tokenColor } from "../lib/dom.js";
 import { portrait } from "../lib/portraits.js";
+import { LAUNCH_CONFIRM_MS, launchButton } from "../lib/launch.js";
 import { themeToggle } from "../lib/theme.js";
 
 const g = new URLSearchParams(location.search).get("g") ?? "07";
@@ -65,7 +66,7 @@ const DONE = {
   extend: "Chrono modifié",
   freeze: "Classement gelé",
   unfreeze: "Classement dégelé",
-  unlock: "Code donné à l'équipe",
+  unlock: "Code donné à l’équipe",
   hint: "Coup de pouce publié",
   note: "Mot des animateurs publié",
   team_upsert: "Équipe enregistrée",
@@ -149,6 +150,12 @@ function renderHead() {
     phasePick.value = "";
   });
   const title = st.phase ? (phaseOf(st.phase)?.selfPaced ? BLOCK_TITLE : phaseOf(st.phase)?.label) : "Avant la partie";
+  const live = st.status === "running" || st.status === "paused";
+  const more = h(
+    "button",
+    { class: "gd-btn gd-btn--small gd-host__more-toggle", type: "button", "aria-expanded": String(moreOpen), "aria-controls": "gd-host-more", "aria-label": "Autres commandes", title: "Autres commandes", onclick: () => ((moreOpen = !moreOpen), renderHead()) },
+    icon("more", { size: 18 }),
+  );
   replace(
     ui.head,
     h(
@@ -158,35 +165,78 @@ function renderHead() {
       h("div", {}, h("p", { class: "gd-kicker" }, `${game.title} · GameDay`), h("h1", { class: "gd-brand__title" }, "Console animateur")),
     ),
     h("p", { class: "gd-host__phase" }, h("span", { class: `gd-stamp gd-stamp--${st.status === "running" ? "ok" : st.status === "paused" ? "honey" : "muted"}` }, STATUS_LABEL[st.status] ?? st.status), h("span", {}, title)),
-    h("p", { class: "gd-clock gd-clock--host", "aria-label": "Temps restant" }, h("span", { class: "gd-clock__label" }, "Chrono"), ui.clock),
+    // the game itself: clock and the commands that act on it, side by side
     h(
       "div",
-      { class: "gd-row-actions gd-controls" },
-      next ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("start_phase", { phase: next.id }) }, icon("play", { size: 16 }), `${auto && st.status === "running" ? "Lancer maintenant" : "Lancer"} : ${next.label}`) : null,
-      st.status === "running" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("pause") }, icon("pause", { size: 16 }), "Pause") : null,
-      st.status === "paused" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("resume") }, icon("play", { size: 16 }), "Reprendre") : null,
-      st.status === "running" || st.status === "paused"
-        ? [h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: 120 }) }, "+2 min"), h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: -60 }) }, "−1 min")]
-        : null,
-      st.frozen ? h("button", { class: "gd-btn gd-btn--armed", onclick: () => act("unfreeze") }, "Dégeler le classement") : h("button", { class: "gd-btn", onclick: () => act("freeze") }, "Geler le classement"),
-      phasePick,
+      { class: "gd-host__run" },
+      live ? h("p", { class: "gd-clock gd-clock--host", "aria-label": "Temps restant" }, h("span", { class: "gd-clock__label" }, "Chrono"), ui.clock) : null,
+      h(
+        "div",
+        { class: "gd-row-actions gd-controls" },
+        st.status === "running" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("pause") }, icon("pause", { size: 16 }), "Pause") : null,
+        st.status === "paused" ? h("button", { class: "gd-btn gd-btn--primary", onclick: () => act("resume") }, icon("play", { size: 16 }), "Reprendre") : null,
+        next ? launchControl(st, next, auto) : null,
+        live ? [h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: 120 }) }, "+2 min"), h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: -60 }) }, "−1 min")] : null,
+      ),
+      more,
+    ),
+    // settings: one line on a computer, behind « ⋯ » on a phone
+    h(
+      "div",
+      { class: `gd-row-actions gd-host__more${moreOpen ? " gd-host__more--open" : ""}`, id: "gd-host-more" },
+      h(
+        "div",
+        { class: "gd-row-actions gd-controls" },
+        st.frozen ? h("button", { class: "gd-btn gd-btn--armed", onclick: () => act("unfreeze") }, "Dégeler le classement") : h("button", { class: "gd-btn", onclick: () => act("freeze") }, "Geler le classement"),
+        phasePick,
+        h(
+          "button",
+          { class: `gd-btn gd-btn--small${auto ? " gd-btn--armed" : ""}`, "aria-pressed": String(auto), title: "Une phase passe toute seule à la suivante à la fin de son chrono ; la prise en main, quand toutes les équipes ont validé", onclick: () => act("auto_advance", { on: !auto }) },
+          auto ? "Enchaînement auto : activé" : "Enchaînement auto : désactivé",
+        ),
+        themeToggle(),
+      ),
+      // outside .gd-controls, which projection hides: the way out stays visible
       h(
         "button",
-        { class: `gd-btn gd-btn--small${auto ? " gd-btn--armed" : ""}`, "aria-pressed": String(auto), title: "Une phase passe toute seule à la suivante à la fin de son chrono ; la prise en main, quand toutes les équipes ont validé", onclick: () => act("auto_advance", { on: !auto }) },
-        auto ? "Enchaînement auto : activé" : "Enchaînement auto : désactivé",
+        { class: `gd-btn gd-btn--small${projection ? " gd-btn--armed" : ""}`, "aria-pressed": String(projection), title: projection ? "Ou touche Échap" : "Masque réponses et boutons avant de partager l’écran", onclick: () => toggleProjection() },
+        projection ? "✕ Quitter la projection" : "Mode projection",
       ),
-      themeToggle(),
+      auto && next && st.status === "running" ? h("p", { class: "gd-small gd-host__next" }, `Ensuite : ${next.label}, automatiquement`) : null,
     ),
-    // outside .gd-controls, which projection hides: the way out stays visible
-    h(
-      "button",
-      { class: `gd-btn gd-btn--small${projection ? " gd-btn--armed" : ""}`, "aria-pressed": String(projection), title: projection ? "Ou touche Échap" : "Masque réponses et boutons avant de partager l'écran", onclick: () => toggleProjection() },
-      projection ? "✕ Quitter la projection" : "Mode projection",
-    ),
-    auto && next && st.status === "running" ? h("p", { class: "gd-small gd-host__next" }, `Ensuite : ${next.label}, automatiquement`) : null,
     ui.status,
   );
   renderClock();
+}
+
+// « Lancer » during a phase ends it for every team: a first click arms the
+// button (see lib/launch.js), a second one launches. The armed phase id lives
+// outside the render, so the 2 s poll does not disarm it.
+let launchArmed = { phase: null, until: 0 };
+let moreOpen = false; // phone: the « ⋯ » settings row is open
+function launchControl(st, next, auto) {
+  const armed = launchArmed.phase === next.id && launchArmed.until > Date.now();
+  const b = launchButton({ status: st.status, autoAdvance: auto, armed, nextLabel: next.label });
+  const cls = `gd-btn${b.primary ? " gd-btn--primary" : ""}${armed ? " gd-btn--armed" : ""}`;
+  return h(
+    "button",
+    {
+      class: cls,
+      type: "button",
+      onclick: () => {
+        if (b.confirm && !armed) {
+          launchArmed = { phase: next.id, until: Date.now() + LAUNCH_CONFIRM_MS };
+          renderHead();
+          setTimeout(() => data && renderHead(), LAUNCH_CONFIRM_MS + 50);
+          return;
+        }
+        launchArmed = { phase: null, until: 0 };
+        act("start_phase", { phase: next.id });
+      },
+    },
+    icon("play", { size: 16 }),
+    b.label,
+  );
 }
 
 function renderClock() {
@@ -211,6 +261,13 @@ function toggleProjection() {
 // A team's state in one word: blocked (in the help list), ahead (first with
 // points) or playing. The word is always shown, never the colour alone.
 function teamStatus(teamId, rank, score) {
+  // the game's own state first: no team is « en cours » before it starts
+  const { status, phase } = data.state;
+  const idx = game.phases.findIndex((p) => p.id === phase);
+  const first = game.phases.findIndex((p) => p.selfPaced);
+  const last = game.phases.findLastIndex((p) => p.selfPaced);
+  if (status === "lobby" || idx < 0 || (first >= 0 && idx < first)) return { word: "En attente", kind: "muted" };
+  if (status === "ended" || (last >= 0 && idx > last)) return { word: "Terminée", kind: "muted" };
   const help = data.toHelp.filter((x) => x.teamId === teamId);
   if (help.length) return { word: help.some((x) => x.reason === "stuck") ? "Bloquée" : "Code manquant", kind: "ko" };
   if (rank === 1 && score > 0) return { word: "En avance", kind: "ok" };
@@ -251,7 +308,7 @@ function renderCards() {
       ),
     );
   });
-  replace(ui.cards, data.board.length ? h("ul", { class: "gd-tcards" }, teams) : h("p", { class: "gd-small" }, "Aucune équipe : créez-les dans l'onglet Équipes."));
+  replace(ui.cards, data.board.length ? h("ul", { class: "gd-tcards" }, teams) : h("p", { class: "gd-small" }, "Aucune équipe : créez-les dans l’onglet Équipes."));
 }
 
 const phaseShort = (label) => (label ?? "").split(" : ")[0];
@@ -372,7 +429,7 @@ function renderPacedBoard() {
   const answers = h(
     "details",
     { class: "gd-secret", style: "margin-top:0.5rem" },
-    h("summary", {}, "Réponses de l'enquête"),
+    h("summary", {}, "Réponses de l’enquête"),
     h(
       "ul",
       { class: "gd-feed" },
@@ -430,9 +487,13 @@ function renderBoard() {
     h("th", {}, "Où elle en est"),
     h("th", { class: "gd-controls" }, "Actions"),
   );
+  // a phase without steps (lobby, talks, podium): count the investigation,
+  // like the team cards, rather than an empty « 0/0 »
+  const block = blockSteps();
+  const counted = steps.length ? steps : block;
   const rows = data.board.map((row) => {
     const rec = data.records[row.teamId] ?? {};
-    const done = steps.filter((s) => rec[s.id]?.status === "validated").length;
+    const done = counted.filter((s) => rec[s.id]?.status === "validated").length;
     const help = helpOf(row.teamId);
     const open = firstOpenStep(row.teamId);
     const unlocked = data.unlocks[row.teamId] ?? [];
@@ -449,7 +510,7 @@ function renderBoard() {
         const title = r?.hintUsed ? `${base} · indice acheté` : base;
         return h("td", { class: r?.status === "validated" ? "gd-cell-ok" : "gd-cell-todo", title }, mark);
       }),
-      h("td", {}, `${done}/${steps.length}`, help.length ? h("span", { class: "gd-help" }, ` · à aider (${help.map((x) => (x.reason === "stuck" ? "bloquée" : "code manquant")).join(", ")})`) : null),
+      h("td", {}, steps.length ? `${done}/${steps.length}` : `${done}/${block.length} étapes`, help.length ? h("span", { class: "gd-help" }, ` · à aider (${help.map((x) => (x.reason === "stuck" ? "bloquée" : "code manquant")).join(", ")})`) : null),
       h(
         "td",
         { class: "gd-controls" },
@@ -485,7 +546,7 @@ function renderFeed() {
             ),
           ),
         )
-      : h("p", { class: "gd-small" }, "Rien pour l'instant."),
+      : h("p", { class: "gd-small" }, "Rien pour l’instant."),
   );
 }
 
@@ -496,13 +557,17 @@ function renderStats() {
     ui.stats,
     h("h2", {}, "Messages et coût"),
     h(
-      "table",
-      { class: "gd-table" },
-      h("thead", {}, h("tr", {}, h("th", {}, "Équipe"), game.agents.map((a) => h("th", {}, a.name)))),
+      "div",
+      { class: "gd-table-scroll" },
       h(
-        "tbody",
-        {},
-        data.teams.map((t) => h("tr", {}, h("td", {}, t.name), game.agents.map((a) => h("td", {}, String(counts[t.id]?.[a.id] ?? 0))))),
+        "table",
+        { class: "gd-table gd-table--sticky" },
+        h("thead", {}, h("tr", {}, h("th", {}, "Équipe"), game.agents.map((a) => h("th", {}, a.name)))),
+        h(
+          "tbody",
+          {},
+          data.teams.map((t) => h("tr", {}, h("td", {}, t.name), game.agents.map((a) => h("td", {}, String(counts[t.id]?.[a.id] ?? 0))))),
+        ),
       ),
     ),
     h("p", { class: "gd-small gd-secret" }, `Appels LLM : ${c.calls} · ${c.hitTokens} tokens en cache, ${c.missTokens} hors cache, ${c.outputTokens} en sortie · ≈ ${c.usd.toFixed(3)} $ (tarif heures creuses)`),
@@ -547,11 +612,11 @@ function renderTeams() {
     renderTeams();
   };
   const teamEditor = (t) => {
-    const name = h("input", { class: "gd-input", value: t?.name ?? "", maxlength: 40, "aria-label": "Nom de l'équipe", placeholder: "Nom de l'équipe" });
+    const name = h("input", { class: "gd-input", value: t?.name ?? "", maxlength: 40, "aria-label": "Nom de l’équipe", placeholder: "Nom de l’équipe" });
     const color = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Couleur" }, COLORS.map((c) => h("option", { value: c, selected: c === (t?.color ?? "accent") }, c)));
     const roster = h("textarea", { class: "gd-textarea", rows: 3, "aria-label": "Prénoms prévus, un par ligne", placeholder: "Prénoms prévus, un par ligne" });
     roster.value = (t?.roster ?? []).join("\n");
-    const saveBtn = h("button", { class: "gd-btn gd-btn--primary gd-btn--small", type: "button" }, t ? "Enregistrer" : "Créer l'équipe");
+    const saveBtn = h("button", { class: "gd-btn gd-btn--primary gd-btn--small", type: "button" }, t ? "Enregistrer" : "Créer l’équipe");
     const panel = h("div", { class: "gd-teamedit" });
     // Unsaved edits pause the panel's refresh (see above); « Annuler » drops them.
     const dirty = h("span", { class: "gd-small gd-dirty", hidden: true }, "Modifications non enregistrées");
@@ -577,7 +642,7 @@ function renderTeams() {
         rerender();
       } else {
         saveBtn.disabled = false;
-        saveBtn.textContent = t ? "Enregistrer" : "Créer l'équipe";
+        saveBtn.textContent = t ? "Enregistrer" : "Créer l’équipe";
       }
     });
     // native append would print a null child as "null": drop the empty ones
@@ -605,7 +670,7 @@ function renderTeams() {
     const solo = data.teams.filter((t) => t.players.length === 1 && !t.roster.length);
     if (!solo.length || connected < 2 || data.state.teamsLocked) return null;
     const names = solo.map((t) => `${t.name} (${t.players[0].prenom})`).join(", ");
-    return h("p", { class: "gd-help" }, `Équipe d'un seul joueur : ${names}. Pensez à « Rééquilibrer » avant de lancer.`);
+    return h("p", { class: "gd-help" }, `Équipe d’un seul joueur : ${names}. Pensez à « Rééquilibrer » avant de lancer.`);
   };
   const teamRow = (t) => {
     const open = openTeams.has(t.id);
@@ -632,7 +697,7 @@ function renderTeams() {
         { class: "gd-chips" },
         t.players.map((p) => h("span", { class: "gd-chip" }, p.prenom)),
         expected.map((n) => h("span", { class: "gd-chip gd-chip--expected", title: "Prévu, pas encore connecté" }, n)),
-        !t.players.length && !expected.length ? h("span", { class: "gd-small" }, "Personne pour l'instant") : null,
+        !t.players.length && !expected.length ? h("span", { class: "gd-small" }, "Personne pour l’instant") : null,
       ),
       open ? teamEditor(t) : null,
     );
@@ -662,15 +727,16 @@ function renderTeams() {
             title: data.state.teamsLocked ? "Déverrouillez les équipes pour répartir à nouveau" : "Répartir tous les joueurs à nouveau, équitablement",
             onclick: () => confirm("Répartir à nouveau tous les joueurs ? Les inscrits restent dans leur équipe prévue.") && act("rebalance").then(() => (teamsSig = "")),
           },
-          "⚖ Rééquilibrer",
+          icon("shuffle", { size: 16 }),
+          "Rééquilibrer",
         ),
-        h("button", { class: "gd-btn gd-btn--small", type: "button", onclick: () => act("lock_teams", { locked: !data.state.teamsLocked }) }, data.state.teamsLocked ? "🔒 Déverrouiller" : "Verrouiller"),
+        h("button", { class: "gd-btn gd-btn--small", type: "button", onclick: () => act("lock_teams", { locked: !data.state.teamsLocked }) }, data.state.teamsLocked ? [icon("lock", { size: 16 }), "Déverrouiller"] : "Verrouiller"),
       ),
     ),
     h(
       "p",
       { class: "gd-small", style: "margin:0 0 0.5rem" },
-      `Les joueurs sont placés automatiquement (${data.teamSize ?? 2} par équipe ; une équipe au nom généré s'ouvre quand toutes sont pleines, ${data.maxTeams ?? 8} équipes au plus, puis les équipes grandissent). « Modifier » une équipe pour renommer, déplacer ou retirer un joueur.`,
+      `Les joueurs sont placés automatiquement (${data.teamSize ?? 2} par équipe ; une équipe au nom généré s’ouvre quand toutes sont pleines, ${data.maxTeams ?? 8} équipes au plus, puis les équipes grandissent). « Modifier » une équipe pour renommer, déplacer ou retirer un joueur.`,
       data.state.teamsLocked ? " Équipes verrouillées : « Rééquilibrer » est désactivé." : " Les prénoms en pointillés sont prévus mais pas encore connectés.",
     ),
     data.unassigned.length ? h("p", { class: "gd-help" }, `Sans équipe : ${data.unassigned.map((p) => p.prenom).join(", ")}`) : null,
@@ -688,7 +754,7 @@ function quickSetup() {
   const presets = data.teamPresets ?? [];
   if (!presets.length) return null;
   const names = h("textarea", { class: "gd-textarea", rows: 5, "aria-label": "Inscrits, un prénom par ligne", placeholder: "Inscrits, un prénom par ligne (ordre conservé)" });
-  const count = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Nombre d'équipes" }, presets.map((_, i) => h("option", { value: String(i + 1) }, `${i + 1} équipe${i ? "s" : ""}`)));
+  const count = h("select", { class: "gd-select", style: "width:auto", "aria-label": "Nombre d’équipes" }, presets.map((_, i) => h("option", { value: String(i + 1) }, `${i + 1} équipe${i ? "s" : ""}`)));
   const preview = h("p", { class: "gd-small", role: "status" });
   const list = () => names.value.split("\n").map((x) => x.trim()).filter(Boolean);
   let touched = false;
@@ -720,7 +786,7 @@ function quickSetup() {
     "details",
     { class: "gd-panel", style: "margin-bottom:0.75rem", open: data.teams.length === 0 },
     h("summary", {}, "Préparation rapide : équipes prédéfinies"),
-    h("p", { class: "gd-small" }, "Collez les inscrits : ils sont répartis à tour de rôle, dans l'ordre collé. Ajustez ensuite chaque équipe ci-dessous."),
+    h("p", { class: "gd-small" }, "Collez les inscrits : ils sont répartis à tour de rôle, dans l’ordre collé. Ajustez ensuite chaque équipe ci-dessous."),
     names,
     h("div", { class: "gd-row-actions", style: "margin-top:0.5rem" }, count, go),
     preview,
@@ -737,7 +803,7 @@ function playerRow(p, teamId) {
   });
   const remove = h("button", { class: "gd-btn gd-btn--small", type: "button", "aria-label": `Retirer ${p.prenom}` }, "Retirer");
   remove.addEventListener("click", () => {
-    if (!confirm(`Retirer ${p.prenom} de la partie ? Son écran revient à l'accueil.`)) return;
+    if (!confirm(`Retirer ${p.prenom} de la partie ? Son écran revient à l’accueil.`)) return;
     act("remove_player", { pid: p.pid }).then(() => (teamsSig = ""));
   });
   return h("li", { class: "gd-row-actions", style: "align-items:center" }, h("span", { style: "min-width:6rem" }, p.prenom), moveSelect(p, teamId), rename, remove);
@@ -794,7 +860,7 @@ function renderConversation() {
     const node = messageNode(m, document, names);
     return m.kind === "agent" || m.kind === "fallback" ? h("div", { class: "msg-row" }, portrait(m.agent, { size: 28 }), node) : node;
   };
-  replace(box, list.length ? list.map(bubble) : h("p", { class: "gd-small" }, conv.team ? "Aucun message pour l'instant." : "Créez une équipe pour suivre ses conversations."));
+  replace(box, list.length ? list.map(bubble) : h("p", { class: "gd-small" }, conv.team ? "Aucun message pour l’instant." : "Créez une équipe pour suivre ses conversations."));
   box.scrollTop = keep.atBottom ? box.scrollHeight : keep.top;
 }
 
@@ -846,7 +912,7 @@ async function refresh() {
       loop?.stop();
       replace(
         app,
-        h("p", { class: "gd-lead" }, err.code === "unauthorized" ? "Clé animateur invalide : rouvrez cette page avec …/gameday/host/?g=07#key=VOTRE_CLÉ." : "GAMEDAY_HOST_KEY n'est pas configurée sur Netlify."),
+        h("p", { class: "gd-lead" }, err.code === "unauthorized" ? "Clé animateur invalide : rouvrez cette page avec …/gameday/host/?g=07#key=VOTRE_CLÉ." : "GAMEDAY_HOST_KEY n’est pas configurée sur Netlify."),
       );
       try {
         localStorage.removeItem(KEY_STORAGE);

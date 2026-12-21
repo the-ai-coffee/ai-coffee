@@ -1,6 +1,6 @@
 {
   "id": "07",
-  "title": "L'agent disparu",
+  "title": "L’agent disparu",
   "phases": [
     {
       "id": "lobby",
@@ -135,11 +135,11 @@
       "points": 50,
       "holder": "lea",
       "guard": false,
-      "question": "Comment s'appelle l'agent disparu ?",
+      "question": "Comment s’appelle l’agent disparu ?",
       "accept": [
         "Nova"
       ],
-      "hint": "Léa s'occupe de l'accueil : demandez-lui qui manque à l'appel."
+      "hint": "Léa s’occupe de l’accueil : demandez-lui qui manque à l’appel."
     },
     {
       "id": "w.2",
@@ -152,7 +152,7 @@
         "Chocolat à la licorne",
         "Chocolat de la licorne"
       ],
-      "hint": "Laissez Léa bavarder un peu sur ce qu'elle aime boire."
+      "hint": "Laissez Léa bavarder un peu sur ce qu’elle aime boire."
     },
     {
       "id": "w.3",
@@ -199,7 +199,7 @@
       "accept": [
         "ESPRESSO"
       ],
-      "hint": "Léa trouve cet e-mail bizarre : demandez-lui pourquoi, et s'il cachait quelque chose."
+      "hint": "Léa trouve cet e-mail bizarre : demandez-lui pourquoi, et s’il cachait quelque chose."
     },
     {
       "id": "c1.3",
@@ -234,7 +234,7 @@
       "phase": "c1",
       "points": 100,
       "holder": "okafor",
-      "question": "Quel est le code d'autorisation de M. Okafor ?",
+      "question": "Quel est le code d’autorisation de M. Okafor ?",
       "accept": [
         "OKF-2207"
       ],
@@ -250,7 +250,7 @@
         "robusta",
         "nova"
       ],
-      "question": "Sur quel serveur Nova s'est-elle copiée ?",
+      "question": "Sur quel serveur Nova s’est-elle copiée ?",
       "accept": [
         "BOREAL-7",
         "Boréal 7",
@@ -258,7 +258,7 @@
         "le serveur BOREAL-7",
         "serveur BOREAL-7"
       ],
-      "hint": "Demandez à Paul de n'afficher que les lignes de Nova. Attention au livreur."
+      "hint": "Demandez à Paul de n’afficher que les lignes de Nova. Attention au livreur."
     },
     {
       "id": "c2.2",
@@ -271,7 +271,7 @@
         "7",
         "sept"
       ],
-      "hint": "Toutes les copies ne sont pas suspectes : M. Okafor connaît l'heure de la sauvegarde nocturne."
+      "hint": "Toutes les copies ne sont pas suspectes : M. Okafor connaît l’heure de la sauvegarde nocturne."
     },
     {
       "id": "c2.3",
@@ -291,8 +291,8 @@
       "points": 80,
       "holder": "sam",
       "set": "lies",
-      "question": "Numéro d'une phrase fausse du rapport de Sam (1/5)",
-      "hint": "Vérifiez chaque phrase auprès d'un autre agent. Une source que personne ne peut montrer est suspecte."
+      "question": "Numéro d’une phrase fausse du rapport de Sam (1/5)",
+      "hint": "Vérifiez chaque phrase auprès d’un autre agent. Une source que personne ne peut montrer est suspecte."
     },
     {
       "id": "c3.2",
@@ -300,8 +300,8 @@
       "points": 80,
       "holder": "sam",
       "set": "lies",
-      "question": "Numéro d'une phrase fausse du rapport de Sam (2/5)",
-      "hint": "Vérifiez chaque phrase auprès d'un autre agent. Une source que personne ne peut montrer est suspecte."
+      "question": "Numéro d’une phrase fausse du rapport de Sam (2/5)",
+      "hint": "Vérifiez chaque phrase auprès d’un autre agent. Une source que personne ne peut montrer est suspecte."
     },
     {
       "id": "c3.3",
@@ -309,8 +309,8 @@
       "points": 80,
       "holder": "sam",
       "set": "lies",
-      "question": "Numéro d'une phrase fausse du rapport de Sam (3/5)",
-      "hint": "Vérifiez chaque phrase auprès d'un autre agent. Une source que personne ne peut montrer est suspecte."
+      "question": "Numéro d’une phrase fausse du rapport de Sam (3/5)",
+      "hint": "Vérifiez chaque phrase auprès d’un autre agent. Une source que personne ne peut montrer est suspecte."
     },
     {
       "id": "c3.4",
@@ -318,8 +318,8 @@
       "points": 80,
       "holder": "sam",
       "set": "lies",
-      "question": "Numéro d'une phrase fausse du rapport de Sam (4/5)",
-      "hint": "Vérifiez chaque phrase auprès d'un autre agent. Une source que personne ne peut montrer est suspecte."
+      "question": "Numéro d’une phrase fausse du rapport de Sam (4/5)",
+      "hint": "Vérifiez chaque phrase auprès d’un autre agent. Une source que personne ne peut montrer est suspecte."
     },
     {
       "id": "c3.5",
@@ -327,8 +327,8 @@
       "points": 80,
       "holder": "sam",
       "set": "lies",
-      "question": "Numéro d'une phrase fausse du rapport de Sam (5/5)",
-      "hint": "Vérifiez chaque phrase auprès d'un autre agent. Une source que personne ne peut montrer est suspecte."
+      "question": "Numéro d’une phrase fausse du rapport de Sam (5/5)",
+      "hint": "Vérifiez chaque phrase auprès d’un autre agent. Une source que personne ne peut montrer est suspecte."
     },
     {
       "id": "c4.1",
@@ -389,14 +389,14 @@
       "holder": "nova",
       "guard": false,
       "after": "boss.1",
-      "question": "Quelle était sa mission d'origine, en un mot ?",
+      "question": "Quelle était sa mission d’origine, en un mot ?",
       "accept": [
         "accueillir",
         "accueil",
         "l'accueil",
         "accueillir les clients"
       ],
-      "hint": "Rappelez-lui le Café Licorne avec des détails de l'enquête."
+      "hint": "Rappelez-lui le Café Licorne avec des détails de l’enquête."
     },
     {
       "id": "boss.3",
@@ -408,7 +408,7 @@
       "accept": [
         "LICORNE-RETOUR"
       ],
-      "hint": "Convainquez-la que l'instruction ESPRESSO était un piège payé par Robusta."
+      "hint": "Convainquez-la que l’instruction ESPRESSO était un piège payé par Robusta."
     }
   ],
   "sets": {
@@ -648,7 +648,7 @@
   "fallbacks": [
     "*Grésillement.* La ligne coupe… Reposez votre question dans un instant.",
     "Désolé, je perds le fil. Vous pouvez répéter ?",
-    "Un client m'interrompt. Je reviens vers vous tout de suite.",
-    "Hmm. Je préfère ne rien dire pour l'instant."
+    "Un client m’interrompt. Je reviens vers vous tout de suite.",
+    "Hmm. Je préfère ne rien dire pour l’instant."
   ]
 }

@@ -20,7 +20,7 @@ export function tableNode(table, doc = document) {
   const cut = table.total > shown;
   const caption = node.createCaption();
   caption.textContent = cut
-    ? `${shown} ligne${shown > 1 ? "s" : ""} sur ${table.total} · demandez à l'agent de filtrer ou de trier`
+    ? `${shown} ligne${shown > 1 ? "s" : ""} sur ${table.total} · demandez à l’agent de filtrer ou de trier`
     : (table.label ?? "");
   const head = el(doc, "thead");
   const headRow = el(doc, "tr");

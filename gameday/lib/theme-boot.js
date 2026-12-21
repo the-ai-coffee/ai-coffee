@@ -11,4 +11,7 @@
   }
   document.documentElement.setAttribute("data-theme", theme);
   document.documentElement.style.colorScheme = theme;
+  // browser chrome matches the top bar (--gd-bar); same values as theme.js
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", theme === "light" ? "#fff9ef" : "#211915");
 })();

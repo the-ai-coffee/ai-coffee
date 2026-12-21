@@ -40,17 +40,17 @@ export const ERRORS = {
   teams_locked: "Les équipes sont figées : demandez aux animateurs de vous déplacer.",
   game_full: "La partie est complète.",
   phase_closed: "Le chrono de cette phase est terminé.",
-  step_not_visible: "Cette étape n'est pas encore ouverte.",
-  agent_unavailable: "Cet agent n'est pas encore là.",
+  step_not_visible: "Cette étape n’est pas encore ouverte.",
+  agent_unavailable: "Cet agent n’est pas encore là.",
   slow_down: "Doucement : un message toutes les 5 secondes.",
-  phase_quota: "L'agent fait une pause café jusqu'au prochain challenge.",
-  no_next_chapter: "C'est déjà le dernier challenge.",
+  phase_quota: "L’agent fait une pause café jusqu’au prochain challenge.",
+  no_next_chapter: "C’est déjà le dernier challenge.",
   invalid_text: "Message vide ou trop long (400 caractères au plus).",
   invalid_value: "Réponse trop longue.",
   llm_not_configured: "Les agents ne sont pas encore branchés. Prévenez les animateurs.",
   unknown_game: "Partie introuvable : vérifiez le lien.",
   already_validated: "Étape déjà validée par votre équipe.",
-  busy: "Beaucoup d'arrivées en même temps : réessayez dans un instant.",
+  busy: "Beaucoup d’arrivées en même temps : réessayez dans un instant.",
 };
 export const errorText = (err) => ERRORS[err?.code] ?? "Une erreur est survenue. Réessayez.";
 
@@ -73,6 +73,8 @@ const ICONS = Object.freeze({
   star: ["M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"],
   back: ["M15 6l-6 6 6 6"],
   close: ["M6 6l12 12M18 6 6 18"],
+  more: ["M5 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z", "M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z", "M19 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"],
+  shuffle: ["M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4", "M18 4l3 3-3 3M18 14l3 3-3 3"],
 });
 
 const SVG_NS = "http://www.w3.org/2000/svg";
