@@ -1,4 +1,4 @@
-// GameDay public screen (Café Licorne charter), shared in Meet: phase, clock,
+// GameDay public screen (« Pièces à conviction » charter), shared in Meet: phase, clock,
 // board with progress, the latest event in the spotlight, the live feed and
 // the host note. Keeps polling in a background tab (Meet may hide it) and
 // never idles out. On a phone the top three stand on a podium.
