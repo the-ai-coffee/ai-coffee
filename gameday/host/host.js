@@ -4,8 +4,8 @@
 import { pacedLoop } from "../../quiz/lib/pacing.js";
 import { api } from "../lib/api.js";
 import { messageNode } from "../lib/chat.js";
-import { GAMEDAY_DELAYS, clockText } from "../lib/clock.js";
-import { cupLogo, errorText, h, icon, replace, teamPicto, tokenColor } from "../lib/dom.js";
+import { GAMEDAY_DELAYS, clockText, createCountdown, everySecond } from "../lib/clock.js";
+import { cupLogo, errorText, h, icon, replace, setClock, teamPicto, tokenColor } from "../lib/dom.js";
 import { portrait } from "../lib/portraits.js";
 import { LAUNCH_CONFIRM_MS, launchButton } from "../lib/launch.js";
 import { themeToggle } from "../lib/theme.js";
@@ -45,7 +45,7 @@ function readHostKey() {
 const key = readHostKey();
 let game = null; // public game; its agents are filled from host-state
 let data = null;
-let polledAt = 0;
+const countdown = createCountdown();
 let busy = false;
 let projection = false;
 let conv = { team: "", agent: "" };
@@ -121,12 +121,6 @@ async function act(action, extra = {}) {
 }
 
 // ---------- header ----------
-
-function remaining() {
-  const st = data.state;
-  if (st.remainingSec === null) return null;
-  return st.status === "running" ? Math.max(0, st.remainingSec - (Date.now() - polledAt) / 1000) : st.remainingSec;
-}
 
 // Replacing an open native <select> closes it: leave a region alone while
 // the host is picking in one of its menus.
@@ -246,8 +240,7 @@ function launchControl(st, next, auto) {
 
 function renderClock() {
   if (!data) return;
-  const sec = remaining();
-  ui.clock.textContent = clockText(data.state.status, sec);
+  setClock(ui.clock, clockText(data.state.status, countdown.seconds()));
 }
 
 // Échap quits projection, so the host never gets stuck with hidden controls.
@@ -899,10 +892,11 @@ function renderTools() {
 
 async function refresh() {
   try {
+    const sentAt = Date.now();
     data = await api.hostState(g, key, conv.team && conv.agent ? conv : {});
     // the public game names no agent (players get them on arrival): the host's list comes from host-state
     game.agents = data.agents ?? [];
-    polledAt = Date.now();
+    countdown.sync(data.state, sentAt);
     renderHead();
     renderCards();
     renderProgress();
@@ -983,7 +977,7 @@ async function boot() {
     onPause: () => (ui.status.textContent = "Rafraîchissement en pause : touchez la page pour reprendre."),
     onResume: () => (ui.status.textContent = ""),
   });
-  setInterval(renderClock, 1000);
+  everySecond(countdown, renderClock);
 }
 
 boot();

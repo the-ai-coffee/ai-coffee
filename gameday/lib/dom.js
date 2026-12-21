@@ -26,6 +26,25 @@ export function replace(parent, ...children) {
   parent.replaceChildren(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
 }
 
+/**
+ * Shows a clock text with every digit in a cell of the same width: Chakra
+ * Petch has no tabular figures, so plain text would resize its frame each
+ * second. Only the digits that changed are written.
+ */
+export function setClock(node, text) {
+  if (node.textContent === text) return;
+  const parts = text.match(/\d|\D+/g) ?? [];
+  const isDigit = (part) => /^\d$/.test(part);
+  const cells = [...node.children];
+  if (cells.length !== parts.length || parts.some((part, i) => isDigit(part) !== (cells[i].className === "gd-digit"))) {
+    replace(node, parts.map((part) => h("span", isDigit(part) ? { class: "gd-digit" } : {}, part)));
+    return;
+  }
+  parts.forEach((part, i) => {
+    if (cells[i].textContent !== part) cells[i].textContent = part;
+  });
+}
+
 /** Team and agent colours are DESIGN.md token names (accent, ink-2…). */
 // Read through --gd-c-* first so gameday.css can remap them per theme (dark/light).
 export const tokenColor = (name) =>

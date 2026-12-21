@@ -311,6 +311,9 @@ body:has(.gd-screen) .gd-theme--floating:hover, body:has(.gd-screen) .gd-theme--
 .gd-score { margin: 0; padding: 0.35rem 0.85rem; border-radius: 12px; background: var(--gd-surface-2); color: var(--gd-muted); font-size: 0.8rem; }
 .gd-score b { font-family: var(--gd-data); font-size: 1.35rem; font-weight: 600; color: var(--gd-action-text); }
 .gd-clock { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0; padding: 0.35rem 0.9rem; border: 1.5px solid var(--gd-action-line); border-radius: 12px; font-family: var(--gd-data); font-size: 1.45rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--gd-action-text); box-shadow: var(--gd-glow); }
+/* Chakra Petch has no tabular figures: its widest digit is 0.644em */
+.gd-digit { display: inline-block; width: 0.65em; text-align: center; }
+.gd-clock, .gd-wait__clock, .gd-screen__time { white-space: nowrap; }
 .gd-clock--low { color: var(--gd-ko); border-color: var(--gd-ko-line); box-shadow: none; animation: gd-breathe 1.6s ease-in-out infinite; }
 @keyframes gd-breathe { 50% { opacity: 0.7; } }
 .gd-menu { display: none; position: relative; }
