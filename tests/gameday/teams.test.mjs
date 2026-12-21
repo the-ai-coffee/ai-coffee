@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NAME_ADJECTIVES, NAME_NOUNS, TEAM_SIZE, chooseTeam, generateTeamName, rebalancePlan, teamIdFor, teamSizeOf } from "../../netlify/lib/gameday/teams.mjs";
+import { NAME_ADJECTIVES, NAME_NOUNS, TEAM_SIZE, chooseTeam, generateTeamName, maxTeamsOf, rebalancePlan, teamIdFor, teamSizeOf } from "../../netlify/lib/gameday/teams.mjs";
 
 const seq = (...values) => {
   let i = 0;
@@ -73,9 +73,38 @@ test("rebalancePlan creates teams when needed and keeps roster players in place"
   const teams = [{ id: "a", name: "A", roster: ["Mike"] }];
   const players = ["Mike", "B", "C", "D", "E"].map((prenom, i) => ({ pid: String(i), prenom, teamId: "a" }));
   const plan = rebalancePlan({ teams, players, size: 2, rng: seq(0.7) });
-  assert.equal(plan.teams.length, 3);
-  assert.equal(plan.create.length, 2);
+  assert.equal(plan.teams.length, 2, "5 players → ⌊5 ÷ 2⌋ = 2 teams, nobody alone");
+  assert.equal(plan.create.length, 1);
   assert.ok(plan.teams.find((t) => t.id === "a").pids.includes("0"));
   const sizes = plan.teams.map((t) => t.pids.length).sort();
-  assert.deepEqual(sizes, [1, 2, 2]);
+  assert.deepEqual(sizes, [2, 3]);
+});
+
+const many = (n) => Array.from({ length: n }, (_, i) => ({ pid: String(i), prenom: `P${i}`, teamId: null }));
+const sizesOf = (plan) => plan.teams.map((t) => t.pids.length).sort((a, b) => b - a);
+
+test("rebalancePlan: ⌊N ÷ 2⌋ teams, 8 at most, sizes within one", () => {
+  assert.deepEqual(sizesOf(rebalancePlan({ teams: [], players: many(1), size: 2, rng: seq(0.4) })), [1]);
+  assert.deepEqual(sizesOf(rebalancePlan({ teams: [], players: many(7), size: 2, rng: seq(0.4) })), [3, 2, 2]);
+  assert.equal(rebalancePlan({ teams: [], players: many(11), size: 2, rng: seq(0.4) }).teams.length, 5);
+  assert.deepEqual(sizesOf(rebalancePlan({ teams: [], players: many(16), size: 2, rng: seq(0.4) })), [2, 2, 2, 2, 2, 2, 2, 2]);
+  assert.deepEqual(sizesOf(rebalancePlan({ teams: [], players: many(25), size: 2, rng: seq(0.4) })), [4, 3, 3, 3, 3, 3, 3, 3]);
+  assert.equal(rebalancePlan({ teams: [], players: many(25), size: 2, maxTeams: 5, rng: seq(0.4) }).teams.length, 5);
+});
+
+test("chooseTeam: past 8 teams, players join the least occupied team", () => {
+  const teams = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, name: `T${i}`, roster: [] }));
+  const players = teams.flatMap((t, i) => [{ pid: `${i}a`, prenom: `A${i}`, teamId: t.id }, { pid: `${i}b`, prenom: `B${i}`, teamId: t.id }]);
+  const r = chooseTeam({ teams, players, prenom: "Zoé", size: 2 });
+  assert.equal(r.create, null, "no 9th team");
+  assert.equal(r.teamId, "t0");
+  players.push({ pid: "z", prenom: "Zoé", teamId: "t0" });
+  assert.equal(chooseTeam({ teams, players, prenom: "Yann", size: 2 }).teamId, "t1", "teams grow evenly");
+  assert.ok(chooseTeam({ teams: teams.slice(0, 7), players: players.filter((p) => p.teamId !== "t7"), prenom: "Yann", size: 2 }).create, "a 8th team still opens");
+});
+
+test("maxTeamsOf: the game's maxTeams, else 8", () => {
+  assert.equal(maxTeamsOf({}), 8);
+  assert.equal(maxTeamsOf({ maxTeams: 5 }), 5);
+  assert.equal(maxTeamsOf({ maxTeams: 0 }), 8);
 });

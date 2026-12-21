@@ -53,6 +53,8 @@
   --gd-c-ink: #b79ad1;
   --gd-c-ink-2: #7fa7c9;
   --gd-c-ink-3: #c9b28c;
+  --gd-c-rose: #e48fb3;
+  --gd-c-olive: #b7c46a;
   color-scheme: dark;
 }
 
@@ -97,6 +99,8 @@
   --gd-c-ink: #7a5a98;
   --gd-c-ink-2: #3f6f99;
   --gd-c-ink-3: #8a6a4a;
+  --gd-c-rose: #a8456e;
+  --gd-c-olive: #66702a;
   color-scheme: light;
 }
 

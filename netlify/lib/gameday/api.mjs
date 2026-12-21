@@ -14,7 +14,7 @@ import { HISTORY_LIMIT, buildPrompt, parseAgentOutput } from "./prompts.mjs";
 import { LOCK_MS, checkAnswer, hintCost, playableSteps, teamScore } from "./steps.mjs";
 import { blockDurationSec, blockOf, chapterOpening, freezeDueAt, teamView } from "./stages.mjs";
 import { renderTable } from "./tables.mjs";
-import { chooseTeam, rebalancePlan, teamSizeOf } from "./teams.mjs";
+import { chooseTeam, maxTeamsOf, rebalancePlan, teamSizeOf } from "./teams.mjs";
 
 export const MAX_PLAYERS = 80;
 export const MAX_PRENOM = 30;
@@ -307,7 +307,7 @@ export function createApi({
       ]);
       const nowMs = now();
       const recent = (cur?.data?.recent ?? []).filter((r) => nowMs - r.at < ASSIGN_WINDOW_MS);
-      const { teamId, create } = chooseTeam({ teams, players: players.map((p) => p.value), recent, prenom, size, rng });
+      const { teamId, create } = chooseTeam({ teams, players: players.map((p) => p.value), recent, prenom, size, maxTeams: maxTeamsOf(game), rng });
       const pendingTeam = create ?? recent.find((r) => r.team?.id === teamId)?.team ?? null;
       const entry = { pid, prenom, teamId, team: create, at: nowMs };
       const next = { recent: [...recent, entry].slice(-ASSIGN_KEEP) };
@@ -581,7 +581,7 @@ export function createApi({
         const nowMs = now();
         const known = new Set(players.map((p) => p.value.pid));
         if ((cur?.data?.recent ?? []).some((r) => nowMs - r.at < JOIN_SETTLE_MS && !known.has(r.pid))) throw new HttpError(409, "busy");
-        const plan = rebalancePlan({ teams, players: players.map((p) => p.value), size: teamSizeOf(game), rng });
+        const plan = rebalancePlan({ teams, players: players.map((p) => p.value), size: teamSizeOf(game), maxTeams: maxTeamsOf(game), rng });
         const res = await store.setJSON(k.assign(g), { recent: [] }, cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
         if (!res.modified) continue;
         await Promise.all(plan.create.map((t) => store.setJSON(k.team(g, t.id), t)));
@@ -1034,6 +1034,7 @@ export function createApi({
         unlockDefs: game.unlocks ?? {},
         teamPresets: game.teamPresets ?? [],
         teamSize: teamSizeOf(game),
+        maxTeams: maxTeamsOf(game),
         agents: game.agents.map(content.agent).filter(Boolean).map(({ id, name, mood, color, availableFrom }) => ({ id, name, mood, color, availableFrom })),
         records: Object.fromEntries(teams.map((t, i) => [t.id, records[i]])),
         unlocks: Object.fromEntries(
