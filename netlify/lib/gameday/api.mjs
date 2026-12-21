@@ -38,6 +38,8 @@ export const LLM_MIN_CALL_MS = 10_000;
 // lands just after a later one is never skipped by the cursor. Clients
 // de-duplicate by id.
 export const RESEND_MS = 5000;
+/** A sender-chosen id for one question (a UUID or 32 hex digits). */
+export const CLIENT_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
 // Seats given this recently count as taken even if the player blob is not
 // readable yet, so a crowd joining at once never overfills a team.
 export const ASSIGN_WINDOW_MS = 60_000;
@@ -105,6 +107,8 @@ export const publicMessage = (m) => ({
   text: m.text,
   table: m.table ?? null,
   at: m.at,
+  // the sender's own id for a question, so its screen swaps the local bubble
+  ...(m.clientId ? { clientId: m.clientId } : {}),
 });
 
 export function createApi({
@@ -926,6 +930,8 @@ export function createApi({
       const llmEndAt = llmClock() + llmBudgetMs;
       const text = intro && (body.text === "" || body.text === undefined) ? "Qui es-tu ?" : cleanText(body.text, MAX_MESSAGE);
       if (!text) throw new HttpError(400, "invalid_text");
+      // optional; anything else than a short token is ignored, not refused
+      const clientId = typeof body.clientId === "string" && CLIENT_ID_RE.test(body.clientId) ? body.clientId : null;
       const player = await requirePlayer(g, body.pid);
       const t = player.teamId;
       const agent = game.agents.includes(body.agent) ? content.agent(body.agent) : null;
@@ -970,7 +976,7 @@ export function createApi({
       const typingKey = k.typing(g, t, agent.id);
       let typingCleared = false;
       const [asked, flags, records, fetched] = await Promise.all([
-        writeMessage(g, t, { kind: "user", agent: agent.id, by: player.prenom, text }, nowMs),
+        writeMessage(g, t, { kind: "user", agent: agent.id, by: player.prenom, text, ...(clientId ? { clientId } : {}) }, nowMs),
         needsFlags
           ? update(
               k.flags(g, t),

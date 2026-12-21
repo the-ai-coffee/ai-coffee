@@ -54,6 +54,25 @@ test("the message route returns the question with the reply, in order", async ()
   assert.ok(r.body.asked.id < r.body.message.id);
 });
 
+test("the stored question echoes the sender's clientId, on the route and on polls", async () => {
+  const { send, mike, lea, teamState } = await play();
+  const r = await send(mike.pid, "Bonjour", { clientId: "5f0c2a1e-8b9d-4c3e-a1f2-0123456789ab" });
+  assert.equal(r.body.asked.clientId, "5f0c2a1e-8b9d-4c3e-a1f2-0123456789ab");
+  assert.equal(r.body.message.clientId, undefined, "only the question carries it");
+  const s = await teamState(lea.pid);
+  assert.deepEqual(s.messages.map((m) => m.clientId), ["5f0c2a1e-8b9d-4c3e-a1f2-0123456789ab", undefined]);
+});
+
+test("a malformed clientId is ignored, not refused", async () => {
+  const { send, mike, clock } = await play();
+  for (const clientId of ["<x>", "short", 42, "a".repeat(65)]) {
+    const r = await send(mike.pid, "Bonjour", { clientId });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.asked.clientId, undefined);
+    clock.advance(6000);
+  }
+});
+
 test("the intro button sends a default question", async () => {
   const { send, mike, teamState } = await play();
   const r = await send(mike.pid, "", { intro: true });

@@ -50,8 +50,9 @@ export const api = {
   game: (g) => request(`/game${qs(g)}`),
   join: (g, prenom) => request(`/join${qs(g)}`, { method: "POST", body: { prenom } }),
   teamState: (g, pid, since) => request(`/team-state${qs(g, { pid, since })}`),
-  message: (g, pid, agent, text, intro = false) =>
-    request(`/message${qs(g)}`, { method: "POST", body: { pid, agent, text, intro }, timeout: MESSAGE_TIMEOUT_MS }),
+  // clientId: echoed on the stored question, so the sender's local bubble can be matched
+  message: (g, pid, agent, text, intro = false, clientId) =>
+    request(`/message${qs(g)}`, { method: "POST", body: { pid, agent, text, intro, ...(clientId ? { clientId } : {}) }, timeout: MESSAGE_TIMEOUT_MS }),
   answer: (g, pid, stepId, value) => request(`/answer${qs(g)}`, { method: "POST", body: { pid, stepId, value } }),
   advance: (g, pid, chapter) => request(`/advance${qs(g)}`, { method: "POST", body: { pid, chapter } }),
   hint: (g, pid, stepId) => request(`/hint${qs(g)}`, { method: "POST", body: { pid, stepId } }),

@@ -5,6 +5,7 @@ import { pacedLoop } from "../quiz/lib/pacing.js";
 import { cleanPseudo } from "../quiz/lib/pseudo.js";
 import { ApiError, api } from "./lib/api.js";
 import { messageNode } from "./lib/chat.js";
+import { createConversations, newClientId } from "./lib/conversations.js";
 import { GAMEDAY_DELAYS, clockText } from "./lib/clock.js";
 import { cupLogo, errorText, h, icon, ordinal, replace, teamPicto, tokenColor } from "./lib/dom.js";
 import { fireworks, prefersReducedMotion } from "./lib/fireworks.js";
@@ -54,7 +55,7 @@ let lastChapter = null; // the team's current chapter at the previous poll
 let sendBlockedUntil = 0;
 let sending = false;
 let sendingTo = null; // agent the pending message goes to: its « écrit… » shows at once
-const conversations = new Map(); // agent → Map(id → message)
+const conversations = createConversations(); // per agent, with the pending local bubbles
 const unread = new Map(); // agent → count
 const stepErrors = new Map(); // stepId → text
 // Answer feedback animations. A card is rebuilt every second while it is
@@ -404,7 +405,7 @@ function trackArrivals() {
       if (seenAgents.has(id)) continue;
       arrivedAt.set(id, Date.now());
       // an agent arriving during the visit pushes the door: show it once
-      if (!dismissed.has(id) && !conversations.get(id)?.size) revealId = id;
+      if (!dismissed.has(id) && !conversations.size(id)) revealId = id;
     }
   }
   seenAgents = new Set(now);
@@ -439,7 +440,7 @@ function renderAgents() {
       }
       const count = unread.get(a.id) ?? 0;
       const since = arrivedAt.has(a.id) ? Date.now() - arrivedAt.get(a.id) : Infinity;
-      const fresh = arrivedAt.has(a.id) && a.id !== selected && !conversations.get(a.id)?.size;
+      const fresh = arrivedAt.has(a.id) && a.id !== selected && !conversations.size(a.id);
       const current = a.id === selected;
       return h(
         "button",
@@ -513,7 +514,7 @@ function renderMessages({ scroll = false } = {}) {
     replace(ui.msgs);
     scroll = true;
   }
-  const list = [...(conversations.get(selected)?.values() ?? [])].sort((x, y) => (x.id < y.id ? -1 : 1));
+  const list = conversations.list(selected);
   const empty = ui.msgs.querySelector(".gd-empty");
   if (!list.length) {
     if (!empty) ui.msgs.append(h("p", { class: "gd-empty" }, a?.available ? "Commencez par lui demander « Qui es-tu ? »." : "Cet agent n’est pas encore disponible."));
@@ -539,7 +540,7 @@ function renderMessages({ scroll = false } = {}) {
 function renderCompose() {
   const found = ts.agents.find((x) => x.id === selected);
   const a = found?.mystery ? null : found;
-  const count = conversations.get(selected)?.size ?? 0;
+  const count = conversations.size(selected);
   replace(
     ui.chatHead,
     a ? portrait(a.id, { size: 48 }) : null,
@@ -562,7 +563,7 @@ function renderCompose() {
   const label = sending ? "Envoi…" : waitMs > 0 ? `Envoyer (${Math.ceil(waitMs / 1000)} s)` : "Envoyer";
   ui.send.setAttribute("aria-label", label);
   replace(ui.send, label, icon(waitMs > 0 && !sending ? "clock" : "send", { size: 16 }));
-  const asked = a && (a.introduced || [...(conversations.get(a.id)?.values() ?? [])].some((m) => m.kind === "user"));
+  const asked = a && (a.introduced || conversations.list(a.id).some((m) => m.kind === "user"));
   replace(ui.quick, open && !asked ? h("button", { class: "gd-btn gd-btn--chip", type: "button", disabled: sending || waitMs > 0, onclick: () => sendMessage(INTRO_TEXT, true) }, INTRO_TEXT) : null);
 }
 
@@ -925,18 +926,12 @@ function celebrate(finished) {
 
 // ---------- polling and actions ----------
 
+/** Adds server messages; true when one was new or replaced a local bubble. */
 function absorb(messages) {
-  let added = false;
-  for (const m of messages) {
-    const conv = conversations.get(m.agent) ?? new Map();
-    if (!conv.has(m.id)) {
-      added = true;
-      if (m.agent !== selected) unread.set(m.agent, (unread.get(m.agent) ?? 0) + 1);
-    }
-    conv.set(m.id, m);
-    conversations.set(m.agent, conv);
-  }
-  return added;
+  const { added, dropped } = conversations.absorb(messages);
+  for (const agent of added) if (agent !== selected) unread.set(agent, (unread.get(agent) ?? 0) + 1);
+  unshow(dropped);
+  return added.length > 0 || dropped.length > 0;
 }
 
 async function tick() {
@@ -995,14 +990,21 @@ function teammateValidated(before, after) {
 // The question shows at once, before the server answers: the agent's reply
 // takes seconds and a chat that shows nothing meanwhile feels frozen. "~"
 // sorts after every real id, so the local bubble stays last until replaced.
+// The server stores the question before asking the LLM, so a poll made while
+// the agent writes already returns it: its clientId then replaces the local
+// bubble (see lib/conversations.js) instead of showing a second copy.
 let localSeq = 0;
-function dropLocal(agent, id) {
-  conversations.get(agent)?.delete(id);
-  if (shownIds.has(id)) {
-    // rebuild the list: the local bubble goes, the stored pair takes its place
-    shownIds.clear();
-    replace(ui.msgs);
-  }
+
+/** Rebuilds the list when a removed bubble is on screen. */
+function unshow(ids) {
+  if (!ui || !ids.some((id) => shownIds.has(id))) return;
+  shownIds.clear();
+  replace(ui.msgs);
+}
+
+function dropLocal(clientId) {
+  const id = conversations.dropPending(clientId);
+  if (id) unshow([id]);
 }
 
 async function sendMessage(text, intro) {
@@ -1010,19 +1012,20 @@ async function sendMessage(text, intro) {
   if (!selected || sending || (!value && !intro)) return;
   const agent = selected;
   const localId = `${agent}/~local-${++localSeq}`;
+  const clientId = newClientId();
   sending = true;
   sendingTo = agent;
   ui.chatError.textContent = "";
-  absorbLocal({ id: localId, kind: "user", agent, by: me.prenom, text: value || INTRO_TEXT, table: null, at: new Date().toISOString() });
+  conversations.addPending({ id: localId, kind: "user", agent, by: me.prenom, text: value || INTRO_TEXT, table: null, at: new Date().toISOString() }, clientId);
   if (!intro) ui.input.value = "";
   renderChat({ scroll: true });
   try {
-    const { message, asked } = await api.message(g, me.pid, agent, value, intro);
-    dropLocal(agent, localId);
+    const { message, asked } = await api.message(g, me.pid, agent, value, intro, clientId);
     absorb(asked ? [asked, message] : [message]);
+    dropLocal(clientId); // a server that does not echo the clientId
     sendBlockedUntil = Date.now() + 5000;
   } catch (err) {
-    dropLocal(agent, localId);
+    dropLocal(clientId);
     if (!intro && !ui.input.value) ui.input.value = value; // give the text back to retry
     ui.chatError.textContent = errorText(err);
     if (err.code === "slow_down") sendBlockedUntil = Date.now() + (err.retryInMs ?? 5000);
@@ -1032,13 +1035,6 @@ async function sendMessage(text, intro) {
     renderChat({ scroll: true });
     loop?.wake();
   }
-}
-
-/** Adds the player's own pending question to the chat, without an unread count. */
-function absorbLocal(m) {
-  const conv = conversations.get(m.agent) ?? new Map();
-  conv.set(m.id, m);
-  conversations.set(m.agent, conv);
 }
 
 function startGame() {
