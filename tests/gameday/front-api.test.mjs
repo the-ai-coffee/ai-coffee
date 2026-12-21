@@ -32,6 +32,8 @@ test("posts carry JSON bodies and the host key as a bearer token", async (t) => 
   await api.host("07", "k", "pause");
   assert.equal(calls[1].init.headers.authorization, "Bearer k");
   assert.deepEqual(JSON.parse(calls[1].init.body), { action: "pause" });
+  await api.message("07", "p1", "paul", "Bonjour", false, "c-0001-abcd");
+  assert.deepEqual(JSON.parse(calls[2].init.body), { pid: "p1", agent: "paul", text: "Bonjour", intro: false, clientId: "c-0001-abcd" });
 });
 
 test("HTTP errors keep their code and extra fields", async (t) => {
