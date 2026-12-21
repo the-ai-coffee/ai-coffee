@@ -2,13 +2,13 @@
 // one shared 64×64 SVG template and a small palette; the markup is built only
 // from the constants below (never from player or LLM text), then parsed as SVG.
 
-const BASE = Object.freeze({ human: 1, mystery: 0, bun: 0, cap: 0, curly: 0, short: 0, part: 0, hood: 0, phones: 0, glasses: 0, tie: 0, pin: 0, acc: "#D0621E" });
+const BASE = Object.freeze({ human: 1, mystery: 0, bun: 0, cap: 0, curly: 0, short: 0, part: 0, hood: 0, phones: 0, glasses: 0, tie: 0, pin: 0, acc: "#F5C518" });
 
 const PALETTES = Object.freeze({
   lea: { bg: "#8A5A3C", skin: "#E3B08A", hair: "#3A2018", shirt: "#D8DEDB", bun: 1, pin: 1, acc: "#E5533D" },
   marc: { bg: "#3C5F58", skin: "#8D5B3C", hair: "#1B262B", shirt: "#22323A", cap: 1 },
   sam: { bg: "#7D7440", skin: "#C98E63", hair: "#1F1815", shirt: "#4C7F8C", curly: 1, phones: 1, acc: "#E5533D" },
-  okafor: { bg: "#57636A", skin: "#6E4128", hair: "#120E0D", shirt: "#1D262A", short: 1, glasses: 1, tie: 1, acc: "#D0621E" },
+  okafor: { bg: "#57636A", skin: "#6E4128", hair: "#120E0D", shirt: "#1D262A", short: 1, glasses: 1, tie: 1, acc: "#F5C518" },
   paul: { bg: "#4A678A", skin: "#E6BE9C", hair: "#75604A", shirt: "#C9D2D6", part: 1, glasses: 1 },
   robusta: { bg: "#5B4668", skin: "#C08E6C", hair: "#2B2035", shirt: "#1C1524", hood: 1 },
   nova: { bg: "#17365F", skin: "#B7D2FA", hair: "#5E97EA", shirt: "#5E97EA", short: 1, pin: 1, acc: "#F2F5F4" },
@@ -44,7 +44,7 @@ function markup(p) {
 <g opacity="${p.hood}"><path d="M12 50V20L23 6h18l11 14v30l-8-5V24l-5-7H25l-5 7v21z"/></g>
 </g>
 <path d="M20.5 19h23v14h-23z" fill="#000000" opacity="${p.hood ? 0.5 : 0}"/>
-<path d="M25.6 30h3.6M34.8 30h3.6" stroke="${p.hood ? "#E79E6B" : "#11181A"}" stroke-width="3.4"/>
+<path d="M25.6 30h3.6M34.8 30h3.6" stroke="${p.hood ? "#F5C518" : "#11181A"}" stroke-width="3.4"/>
 <path d="M29 38h6" stroke="#11181A" stroke-width="1.5"/>
 <g opacity="${p.phones}"><path d="M18 30V13l5-6h18l5 6v17" fill="none" stroke="#11181A" stroke-width="2.6"/><path d="M14 26h6v11h-6zM44 26h6v11h-6z" fill="${p.acc}"/></g>
 <g opacity="${p.glasses}"><path d="M23 26.5h8v7h-8zM33 26.5h8v7h-8zM31 29h2" fill="#ffffff" fill-opacity="0.18" stroke="#11181A" stroke-width="1.6"/></g>
@@ -53,7 +53,7 @@ function markup(p) {
 </g>
 <g opacity="${p.mystery}">
 <path d="M4 64 9 53 25 47v-4l-5-9V15l5-6h14l5 6v19l-5 9v4l16 6 5 11z" fill="#0B1012"/>
-<path d="M27 22h10v7l-3 2v3h-4v-5l3-2v-2h-6zM30 36h4v4h-4z" fill="#E79E6B"/>
+<path d="M27 22h10v7l-3 2v3h-4v-5l3-2v-2h-6zM30 36h4v4h-4z" fill="#F5C518"/>
 </g>
 </svg>`;
 }
