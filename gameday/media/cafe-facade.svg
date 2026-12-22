@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-label="La façade du Café Licorne le soir : enseigne au néon, store rayé, appliques allumées, vitrines éclairées sur la salle et porte vitrée à la licorne avec la pancarte « Bientôt ouvert »">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-label="La façade du Café Licorne le soir : enseigne au néon, store rayé, appliques allumées, vitrines éclairées marquées « AI · COFFEE » et d’'un sticker de grains de café, et porte vitrée à la licorne avec la pancarte « Bientôt ouvert »">
 <style>
   .neon { animation: neon 7s steps(1) infinite; }
   .steam { animation: steam 4s ease-in-out infinite; }
@@ -26,12 +26,14 @@
   <linearGradient id="doorRoom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3018"/><stop offset="1" stop-color="#8a4f22"/></linearGradient>
   <linearGradient id="gilt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0c2"/><stop offset="0.5" stop-color="#f0c766"/><stop offset="1" stop-color="#b8862e"/></linearGradient>
   <linearGradient id="porcelain" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fffaf0"/><stop offset="0.6" stop-color="#f1e6d2"/><stop offset="1" stop-color="#c9b493"/></linearGradient>
-  <path id="arcL" d="M128 334Q232 292 336 334"/>
+  <path id="arcL" d="M122 326Q232 282 342 326"/>
+  <g id="bean"><ellipse rx="13" ry="18" fill="#6b3a1a" stroke="#2a170c" stroke-width="2"/><ellipse cx="-4" cy="-6" rx="4" ry="7" fill="#9a5a2a" opacity="0.6"/><path d="M1-16c-7 9 7 15-1 32" stroke="#2a170c" stroke-width="3" fill="none" stroke-linecap="round"/></g>
   <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1f1410"/><stop offset="0.5" stop-color="#2e1d15"/><stop offset="1" stop-color="#1a110d"/></linearGradient>
   <linearGradient id="fold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.35"/><stop offset="0.35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.25"/></linearGradient>
   <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
   <linearGradient id="step" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b302a"/><stop offset="1" stop-color="#15100d"/></linearGradient>
   <filter id="neonGlow" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="behindGlass"><feGaussianBlur stdDeviation="0.7"/></filter>
   <filter id="soft"><feGaussianBlur stdDeviation="3.5"/></filter>
   <filter id="softer" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
   <clipPath id="winL"><rect x="84" y="246" width="296" height="214"/></clipPath>
@@ -89,6 +91,7 @@
   <path d="M150 246v40M330 246v30" stroke="#1f140c" stroke-width="2"/>
   <path d="M136 286h28l-5 12h-18z" fill="#1f140c"/><path d="M316 276h28l-5 12h-18z" fill="#1f140c"/>
   <circle cx="150" cy="304" r="26" fill="url(#lampGlow)"/><circle cx="330" cy="294" r="26" fill="url(#lampGlow)"/>
+  <g filter="url(#behindGlass)" opacity="0.82">
   <ellipse cx="331" cy="393" rx="20" ry="4.5" fill="#d9c8a8"/>
   <ellipse cx="331" cy="392" rx="20" ry="4" fill="url(#porcelain)"/>
   <path d="M318 372h26l-2.5 14c-1 4.5-4.5 6.5-10.5 6.5s-9.5-2-10.5-6.5z" fill="url(#porcelain)" stroke="#a8916e" stroke-width="0.8"/>
@@ -98,16 +101,16 @@
   <path d="M321.5 375l1.6 10" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>
   <path class="steam" d="M327 366c-3-5 3-8 0-13" stroke="#fff4d6" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
   <path class="steam" d="M335 366c-3-5 3-8 0-13" stroke="#fff4d6" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
+  </g>
   <rect x="84" y="246" width="296" height="214" fill="url(#glass)"/>
   <rect x="84" y="246" width="296" height="30" fill="url(#shade)" opacity="0.6"/>
 </g>
 <path d="M84 280h296" stroke="#1f140c" stroke-width="7"/>
-<g font-family="Georgia, 'Times New Roman', serif" text-anchor="middle" paint-order="stroke" stroke="#2a170c" stroke-linejoin="round" fill="url(#gilt)">
-  <text font-size="22" font-weight="700" letter-spacing="3" stroke-width="3"><textPath href="#arcL" startOffset="50%" textLength="196" lengthAdjust="spacingAndGlyphs">ESPRESSO · CAFÉ</textPath></text>
-  <text x="232" y="350" font-size="17" font-style="italic" stroke-width="2.4" textLength="150" lengthAdjust="spacingAndGlyphs">Chocolat licorne</text>
+<g font-family="Georgia, 'Times New Roman', serif" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#2a170c" stroke-linejoin="round" fill="url(#gilt)">
+  <text font-size="34" stroke-width="3.5"><textPath href="#arcL" startOffset="50%" textLength="206" lengthAdjust="spacingAndGlyphs">AI · COFFEE</textPath></text>
 </g>
-<path d="M180 357h34M250 357h34" stroke="#e7b960" stroke-width="1.4" stroke-linecap="round"/>
-<path d="M226 357l6-3 6 3-6 3z" fill="#e7b960"/>
+<path d="M176 340h40M248 340h40" stroke="#e7b960" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M225 340l7-3.5 7 3.5-7 3.5z" fill="#e7b960"/>
 <rect x="66" y="466" width="332" height="10" fill="#3a2c24"/>
 
 <!-- DOOR -->
@@ -148,12 +151,22 @@
     <path d="M676 410v-44h12v26h14v18zM852 412v-40h-12v24h-14v16z" fill="#3a2516"/>
     <circle cx="790" cy="338" r="12" fill="#4a2a14" opacity="0.7"/><path d="M772 380c2-20 9-30 18-30s16 10 18 30z" fill="#4a2a14" opacity="0.7"/>
   </g>
+  <g filter="url(#behindGlass)" opacity="0.82">
   <ellipse cx="716" cy="375" rx="10" ry="2.4" fill="#e4d6ba"/>
   <path d="M709 365h14l-1.4 7.5c-.6 2.4-2.6 3.4-5.6 3.4s-5-1-5.6-3.4z" fill="url(#porcelain)"/>
   <path d="M722.5 367c3.4-.5 4.6 1.2 4 3s-2.4 2.6-4.8 2.3" fill="none" stroke="#efe4cf" stroke-width="1.6"/>
   <ellipse cx="716" cy="365" rx="7" ry="1.4" fill="#3a1f0e"/>
+  </g>
   <rect x="660" y="246" width="216" height="214" fill="url(#glass)"/>
   <rect x="660" y="246" width="216" height="30" fill="url(#shade)" opacity="0.6"/>
+</g>
+<g transform="translate(768 352) rotate(-8)">
+  <circle r="58" fill="#f3e6cf" stroke="#2a170c" stroke-width="3"/>
+  <circle r="50" fill="none" stroke="#b8862e" stroke-width="1.6" stroke-dasharray="4 4"/>
+  <use href="#bean" transform="translate(-18 -10) rotate(-30)"/>
+  <use href="#bean" transform="translate(18 -12) rotate(25)"/>
+  <use href="#bean" transform="translate(0 20) rotate(85)"/>
+  <path d="M-40-30a52 52 0 0 1 30-20" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.6"/>
 </g>
 <rect x="642" y="466" width="252" height="10" fill="#3a2c24"/>
 
