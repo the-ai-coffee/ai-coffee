@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-label="La façade du Café Licorne le soir : enseigne au néon, store rayé, appliques allumées, vitrines éclairées marquées « AI · COFFEE » et d’'un sticker de grains de café, et porte vitrée à la licorne avec la pancarte « Bientôt ouvert »">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-label="La façade du Café Licorne le soir : enseigne au néon, store rayé, appliques allumées, vitrines éclairées marquées « AI · COFFEE » et d’un sticker de grains de café, et porte vitrée à la licorne avec la pancarte « Bientôt ouvert »">
 <style>
   .neon { animation: neon 7s steps(1) infinite; }
   .steam { animation: steam 4s ease-in-out infinite; }
