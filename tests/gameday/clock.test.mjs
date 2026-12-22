@@ -100,8 +100,8 @@ test("clockText labels untimed, paused and idle clocks", async () => {
   const { clockText } = await import("../../gameday/lib/clock.js");
   assert.equal(clockText("running", 125), "02:05");
   assert.equal(clockText("paused", 60), "⏸ 01:00");
-  assert.equal(clockText("running", null), "sans chrono");
-  assert.equal(clockText("paused", null), "⏸ sans chrono");
+  assert.equal(clockText("running", null), "∞");
+  assert.equal(clockText("paused", null), "⏸ ∞");
   assert.equal(clockText("lobby", null), "");
   assert.equal(clockText("ended", null), "");
 });

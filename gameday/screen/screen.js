@@ -283,6 +283,8 @@ function render() {
   const [latest] = events;
   replace(
     ui.feed,
+    // same title, same place as « Classement »: the two columns start level
+    h("h2", { class: "gd-screen__h2" }, "En direct du café"),
     latest
       ? h(
           "article",
@@ -294,8 +296,7 @@ function render() {
       : null,
     h(
       "section",
-      { class: "gd-live" },
-      h("h2", { class: "gd-screen__h2" }, "En direct du café"),
+      { class: "gd-live", "aria-label": "Dernières validations" },
       events.length
         ? h("ol", { class: "gd-live__list" }, events.slice(0, 8).map((e) => h("li", { class: `gd-live__item gd-live__item--${e.type}` }, h("span", {}, e.text))))
         : h("p", { class: "gd-small" }, "Les validations s’afficheront ici."),

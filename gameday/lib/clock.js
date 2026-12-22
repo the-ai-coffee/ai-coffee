@@ -99,14 +99,14 @@ export function formatClock(sec) {
 }
 
 /**
- * Clock text for a screen: "13:42", "⏸ 13:42", "sans chrono" for a running
+ * Clock text for a screen: "13:42", "⏸ 13:42", "∞" (no time limit) for a running
  * untimed phase, "" when no phase runs.
  * @param {string} status
  * @param {number | null} sec
  */
 export function clockText(status, sec) {
   if (status !== "running" && status !== "paused") return "";
-  const text = Number.isFinite(sec) ? formatClock(sec) : "sans chrono";
+  const text = Number.isFinite(sec) ? formatClock(sec) : "∞";
   return status === "paused" ? `⏸ ${text}` : text;
 }
 
