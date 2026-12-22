@@ -182,6 +182,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .gd-btn--primary:not(:disabled):hover { background: var(--gd-action); border-color: var(--gd-action); filter: brightness(1.08); }
 .gd-btn--agent { border-color: var(--gd-agent); color: var(--gd-agent-text); }
 .gd-btn--agent:not(:disabled):hover { background: var(--gd-agent-soft); border-color: var(--gd-agent); }
+/* destructive: wipes the game; the same red in both rooms, white text 5.4:1 */
+.gd-btn--danger { background: #b2483b; border-color: #b2483b; color: #fff; }
+.gd-btn--danger:not(:disabled):hover { background: #9e3d31; border-color: #9e3d31; }
 .gd-btn--block { width: 100%; }
 .gd-btn--small { min-height: 36px; padding: 0 0.8rem; font-size: 0.85rem; }
 .gd-btn--chip { min-height: 34px; padding: 0 0.85rem; border-radius: 99px; border-color: var(--gd-agent-line); color: var(--gd-agent-text); font-size: 0.85rem; }

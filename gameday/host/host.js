@@ -883,7 +883,7 @@ function renderTools() {
         },
         "Exporter (JSON, sans prénoms)",
       ),
-      h("button", { class: "gd-btn", onclick: () => confirm("Tout effacer : équipes, joueurs, messages, scores ?") && act("reset") }, "Réinitialiser la partie"),
+      h("button", { class: "gd-btn gd-btn--danger", onclick: () => confirm("Tout effacer : équipes, joueurs, messages, scores ?") && act("reset") }, "Réinitialiser la partie"),
     ),
   );
 }
