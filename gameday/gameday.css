@@ -719,8 +719,7 @@ body:has(.gd-screen) .gd-theme--floating:hover, body:has(.gd-screen) .gd-theme--
 /* before the game: the café front, centred, instead of an empty board */
 .gd-hero { display: none; }
 .gd-screen--lobby .gd-hero { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; margin: 0; text-align: center; animation: gd-card-in 0.8s var(--gd-ease) both; }
-.gd-hero__img { display: block; width: min(100%, 64rem, calc((100dvh - 19rem) * 1.6)); height: auto; border-radius: var(--gd-radius); box-shadow: 0 30px 80px rgb(0 0 0 / 0.45), 0 0 120px rgb(233 166 76 / 0.18); }
-.gd-screen .gd-hero__caption { font-size: clamp(1.3rem, 1.8vw, 1.9rem); margin: 0; }
+.gd-hero__img { display: block; width: min(100%, 64rem, calc((100dvh - 16rem) * 1.6)); height: auto; border-radius: var(--gd-radius); box-shadow: 0 30px 80px rgb(0 0 0 / 0.45), 0 0 120px rgb(233 166 76 / 0.18); }
 .gd-hero__count { margin: 0.25rem 0 0; font-family: var(--gd-data); font-size: 1.1rem; color: var(--gd-muted); }
 .gd-hero__count:empty { display: none; }
 .gd-screen--lobby .gd-screen__board, .gd-screen--lobby .gd-screen__feed, .gd-screen--lobby .gd-screen__lulu, .gd-screen--lobby .gd-screen__clock { display: none; }

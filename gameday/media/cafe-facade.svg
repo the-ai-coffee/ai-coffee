@@ -24,6 +24,9 @@
   <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff1cf"/><stop offset="0.3" stop-color="#ffd58a" stop-opacity="0.8"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></radialGradient>
   <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.42" stop-color="#fff" stop-opacity="0"/><stop offset="0.47" stop-color="#fff" stop-opacity="0.16"/><stop offset="0.53" stop-color="#fff" stop-opacity="0.05"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/><stop offset="0.72" stop-color="#fff" stop-opacity="0.09"/><stop offset="0.76" stop-color="#fff" stop-opacity="0"/></linearGradient>
   <linearGradient id="doorRoom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3018"/><stop offset="1" stop-color="#8a4f22"/></linearGradient>
+  <linearGradient id="gilt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0c2"/><stop offset="0.5" stop-color="#f0c766"/><stop offset="1" stop-color="#b8862e"/></linearGradient>
+  <linearGradient id="porcelain" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fffaf0"/><stop offset="0.6" stop-color="#f1e6d2"/><stop offset="1" stop-color="#c9b493"/></linearGradient>
+  <path id="arcL" d="M128 334Q232 292 336 334"/>
   <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1f1410"/><stop offset="0.5" stop-color="#2e1d15"/><stop offset="1" stop-color="#1a110d"/></linearGradient>
   <linearGradient id="fold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.35"/><stop offset="0.35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.25"/></linearGradient>
   <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
@@ -86,15 +89,25 @@
   <path d="M150 246v40M330 246v30" stroke="#1f140c" stroke-width="2"/>
   <path d="M136 286h28l-5 12h-18z" fill="#1f140c"/><path d="M316 276h28l-5 12h-18z" fill="#1f140c"/>
   <circle cx="150" cy="304" r="26" fill="url(#lampGlow)"/><circle cx="330" cy="294" r="26" fill="url(#lampGlow)"/>
-  <rect x="320" y="376" width="22" height="17" rx="4" fill="#f3e6cf"/>
-  <path d="M342 380h4a4 4 0 0 1 0 8h-4" fill="none" stroke="#f3e6cf" stroke-width="2.5"/>
-  <path class="steam" d="M327 370c-3-5 3-8 0-13" stroke="#fff4d6" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
-  <path class="steam" d="M335 370c-3-5 3-8 0-13" stroke="#fff4d6" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <ellipse cx="331" cy="393" rx="20" ry="4.5" fill="#d9c8a8"/>
+  <ellipse cx="331" cy="392" rx="20" ry="4" fill="url(#porcelain)"/>
+  <path d="M318 372h26l-2.5 14c-1 4.5-4.5 6.5-10.5 6.5s-9.5-2-10.5-6.5z" fill="url(#porcelain)" stroke="#a8916e" stroke-width="0.8"/>
+  <path d="M343.5 375.5c6-1 8.5 2 7.5 5.5s-4.5 5-9 4.5" fill="none" stroke="#efe4cf" stroke-width="2.6" stroke-linecap="round"/>
+  <ellipse cx="331" cy="372" rx="13" ry="2.6" fill="#3a1f0e"/>
+  <ellipse cx="329" cy="371.6" rx="6" ry="1" fill="#8a5a32" opacity="0.8"/>
+  <path d="M321.5 375l1.6 10" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>
+  <path class="steam" d="M327 366c-3-5 3-8 0-13" stroke="#fff4d6" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <path class="steam" d="M335 366c-3-5 3-8 0-13" stroke="#fff4d6" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
   <rect x="84" y="246" width="296" height="214" fill="url(#glass)"/>
   <rect x="84" y="246" width="296" height="30" fill="url(#shade)" opacity="0.6"/>
 </g>
-<path d="M232 246v214M84 330h296" stroke="#1f140c" stroke-width="7"/>
-<text x="232" y="318" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-style="italic" font-weight="600" font-size="20" fill="#f6d28a" opacity="0.9" textLength="200" lengthAdjust="spacingAndGlyphs">Espresso · Chocolat licorne</text>
+<path d="M84 280h296" stroke="#1f140c" stroke-width="7"/>
+<g font-family="Georgia, 'Times New Roman', serif" text-anchor="middle" paint-order="stroke" stroke="#2a170c" stroke-linejoin="round" fill="url(#gilt)">
+  <text font-size="22" font-weight="700" letter-spacing="3" stroke-width="3"><textPath href="#arcL" startOffset="50%" textLength="196" lengthAdjust="spacingAndGlyphs">ESPRESSO · CAFÉ</textPath></text>
+  <text x="232" y="350" font-size="17" font-style="italic" stroke-width="2.4" textLength="150" lengthAdjust="spacingAndGlyphs">Chocolat licorne</text>
+</g>
+<path d="M180 357h34M250 357h34" stroke="#e7b960" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M226 357l6-3 6 3-6 3z" fill="#e7b960"/>
 <rect x="66" y="466" width="332" height="10" fill="#3a2c24"/>
 
 <!-- DOOR -->
@@ -135,7 +148,10 @@
     <path d="M676 410v-44h12v26h14v18zM852 412v-40h-12v24h-14v16z" fill="#3a2516"/>
     <circle cx="790" cy="338" r="12" fill="#4a2a14" opacity="0.7"/><path d="M772 380c2-20 9-30 18-30s16 10 18 30z" fill="#4a2a14" opacity="0.7"/>
   </g>
-  <rect x="708" y="364" width="16" height="12" rx="3" fill="#f3e6cf"/>
+  <ellipse cx="716" cy="375" rx="10" ry="2.4" fill="#e4d6ba"/>
+  <path d="M709 365h14l-1.4 7.5c-.6 2.4-2.6 3.4-5.6 3.4s-5-1-5.6-3.4z" fill="url(#porcelain)"/>
+  <path d="M722.5 367c3.4-.5 4.6 1.2 4 3s-2.4 2.6-4.8 2.3" fill="none" stroke="#efe4cf" stroke-width="1.6"/>
+  <ellipse cx="716" cy="365" rx="7" ry="1.4" fill="#3a1f0e"/>
   <rect x="660" y="246" width="216" height="214" fill="url(#glass)"/>
   <rect x="660" y="246" width="216" height="30" fill="url(#shade)" opacity="0.6"/>
 </g>
