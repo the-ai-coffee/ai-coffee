@@ -18,7 +18,7 @@ let lastRanks = new Map(); // teamId → rank at the previous change
 let moves = new Map(); // teamId → "up" | "down"
 const ui = {};
 const BLOCK_TITLE = "Enquête : chaque équipe à son rythme";
-const CAFE_ALT = "La devanture du Café Licorne la nuit : enseigne, store rayé, vitrine éclairée et un avis de recherche « Nova ?! »";
+const CAFE_ALT = "La façade du Café Licorne la nuit : enseigne au néon, guirlande lumineuse, vitrines éclairées et, sur la porte, la pancarte « Bientôt ouvert »";
 const short = (label) => (label ?? "").split(" : ")[0];
 const EVENT_STAMP = { validated: "Étape validée", chapter: "Challenge ouvert", finished: "Nova ramenée" };
 
@@ -256,6 +256,15 @@ function render() {
   renderClock();
   renderCeremony(colorOf);
 
+  // before the « Prise en main »: no empty board, the café front fills the screen
+  const before = st.status === "lobby" || !st.phase || st.phase === game.phases[0]?.id;
+  app.classList.toggle("gd-screen--lobby", before);
+  if (before) {
+    const n = data.board.length;
+    ui.heroCount.textContent = n ? `${n} équipe${n > 1 ? "s" : ""} à table` : "";
+    return;
+  }
+
   // rank moves since the last change of the board
   const ranks = new Map(data.board.map((r) => [r.teamId, r.rank]));
   if ([...ranks].some(([id, r]) => lastRanks.has(id) && lastRanks.get(id) !== r)) {
@@ -272,13 +281,6 @@ function render() {
       : h("p", { class: "gd-small" }, "Les équipes apparaîtront ici."),
   );
 
-  if (st.status === "lobby" || !st.phase || st.phase === game.phases[0]?.id) {
-    // before the « Prise en main »: the café front instead of an empty feed
-    if (!ui.feed.querySelector(".gd-front")) {
-      replace(ui.feed, h("figure", { class: "gd-front gd-front--screen" }, h("img", { class: "gd-front__shop", src: "../media/cafe-licorne.svg", alt: CAFE_ALT, width: 400, height: 340 })));
-    }
-    return;
-  }
   const events = [...data.events].reverse();
   const [latest] = events;
   replace(
@@ -327,7 +329,14 @@ async function boot() {
     note: h("p", { class: "gd-postit gd-screen__note", hidden: true }),
     board: h("section", { class: "gd-screen__board", "aria-label": "Classement" }),
     feed: h("section", { class: "gd-screen__feed", "aria-label": "En direct" }),
+    heroCount: h("p", { class: "gd-hero__count" }),
   });
+  ui.hero = h(
+    "figure",
+    { class: "gd-hero" },
+    h("img", { class: "gd-hero__img", src: "../media/cafe-facade.svg", alt: CAFE_ALT, width: 960, height: 600 }),
+    h("figcaption", {}, h("p", { class: "gd-hand gd-hero__caption" }, "Le café ouvre bientôt… Nova, elle, n’est toujours pas rentrée."), ui.heroCount),
+  );
   ui.clockBox = h("div", { class: "gd-screen__clock", "aria-label": "Temps restant" }, ui.phase, ui.clock);
   replace(
     app,
@@ -338,6 +347,7 @@ async function boot() {
       ui.clockBox,
       h("p", { class: "gd-kicker gd-screen__kicker" }, "AI Coffee · GameDay"),
     ),
+    ui.hero,
     ui.board,
     h("div", { class: "gd-screen__side" }, ui.feed, ui.note, h("figure", { class: "gd-screen__lulu" }, h("img", { src: "../media/lulu.svg", alt: "", width: 200, height: 200 }), h("figcaption", { class: "gd-hand" }, "Qui ramènera Nova ?"))),
   );

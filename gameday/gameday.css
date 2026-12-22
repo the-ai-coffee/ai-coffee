@@ -716,9 +716,16 @@ body:has(.gd-screen) .gd-theme--floating:hover, body:has(.gd-screen) .gd-theme--
 .gd-screen__lulu { margin: auto 0 0; display: flex; align-items: flex-end; justify-content: flex-end; gap: 0.5rem; }
 .gd-screen__lulu img { width: 9rem; height: auto; }
 .gd-screen__lulu .gd-hand { font-size: 1.6rem; margin-bottom: 2rem; }
-.gd-front { position: relative; margin: 0; }
-.gd-front__shop { display: block; width: 100%; height: auto; filter: drop-shadow(0 24px 40px rgb(0 0 0 / 0.35)); }
-.gd-front--screen { max-width: 34rem; }
+/* before the game: the café front, centred, instead of an empty board */
+.gd-hero { display: none; }
+.gd-screen--lobby .gd-hero { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; margin: 0; text-align: center; animation: gd-card-in 0.8s var(--gd-ease) both; }
+.gd-hero__img { display: block; width: min(100%, 64rem, calc((100dvh - 19rem) * 1.6)); height: auto; border-radius: var(--gd-radius); box-shadow: 0 30px 80px rgb(0 0 0 / 0.45), 0 0 120px rgb(233 166 76 / 0.18); }
+.gd-screen .gd-hero__caption { font-size: clamp(1.3rem, 1.8vw, 1.9rem); margin: 0; }
+.gd-hero__count { margin: 0.25rem 0 0; font-family: var(--gd-data); font-size: 1.1rem; color: var(--gd-muted); }
+.gd-hero__count:empty { display: none; }
+.gd-screen--lobby .gd-screen__board, .gd-screen--lobby .gd-screen__feed, .gd-screen--lobby .gd-screen__lulu { display: none; }
+.gd-screen--lobby .gd-screen__side { grid-column: 1 / -1; align-items: center; }
+.gd-screen--lobby .gd-screen__side:not(:has(.gd-screen__note:not([hidden]))) { display: none; }
 @media (max-width: 900px) {
   .gd-screen { grid-template-columns: 1fr; padding: 1.5rem 1rem 4.5rem; gap: 1.25rem; }
   .gd-screen__head { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 1rem; }
