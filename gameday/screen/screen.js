@@ -334,7 +334,7 @@ async function boot() {
   ui.hero = h(
     "figure",
     { class: "gd-hero" },
-    h("img", { class: "gd-hero__img", src: "../media/cafe-facade.svg", alt: CAFE_ALT, width: 960, height: 600 }),
+    h("img", { class: "gd-hero__img", src: "../media/cafe-facade.svg", alt: CAFE_ALT, width: 960, height: 560 }),
     h("figcaption", {}, h("p", { class: "gd-hand gd-hero__caption" }, "Le café ouvre bientôt… Nova, elle, n’est toujours pas rentrée."), ui.heroCount),
   );
   ui.clockBox = h("div", { class: "gd-screen__clock", "aria-label": "Temps restant" }, ui.phase, ui.clock);

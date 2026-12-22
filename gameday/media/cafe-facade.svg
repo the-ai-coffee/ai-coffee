@@ -1,126 +1,150 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" role="img" aria-label="La façade du Café Licorne la nuit : enseigne au néon, guirlande lumineuse, grandes vitrines éclairées, porte à la licorne avec la pancarte « Bientôt ouvert » et un avis de recherche « Nova ?! »">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-label="La façade du Café Licorne le soir : enseigne au néon, store rayé, appliques allumées, vitrines éclairées sur la salle, porte vitrée à la licorne avec la pancarte « Bientôt ouvert » et un tableau d'enquête « Nova ?! »">
 <style>
-  .neon { animation: neon 6s steps(1) infinite; }
-  .bulb { animation: twinkle 3.2s ease-in-out infinite; }
-  .bulb:nth-of-type(3n) { animation-delay: -1.1s; }
-  .bulb:nth-of-type(3n+1) { animation-delay: -2.2s; }
-  .steam { animation: steam 4s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom; }
+  .neon { animation: neon 7s steps(1) infinite; }
+  .steam { animation: steam 4s ease-in-out infinite; }
   .steam + .steam { animation-delay: -2s; }
-  @keyframes neon { 0%, 61%, 64%, 66%, 100% { opacity: 1; } 62%, 65% { opacity: 0.45; } }
-  @keyframes twinkle { 50% { opacity: 0.55; } }
-  @keyframes steam { 0% { opacity: 0; transform: translateY(6px) scaleY(0.8); } 40% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(-14px) scaleY(1.1); } }
-  @media (prefers-reduced-motion: reduce) { .neon, .bulb, .steam { animation: none; } }
+  @keyframes neon { 0%, 71%, 73%, 75%, 100% { opacity: 1; } 72%, 74% { opacity: 0.5; } }
+  @keyframes steam { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: 0.7; } 100% { opacity: 0; transform: translateY(-16px); } }
+  @media (prefers-reduced-motion: reduce) { .neon, .steam { animation: none; } }
 </style>
 <defs>
-  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0b14"/><stop offset="1" stop-color="#2a1d1a"/></linearGradient>
-  <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2a22"/><stop offset="1" stop-color="#2a1e18"/></linearGradient>
-  <radialGradient id="room" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#ffd58a"/><stop offset="0.55" stop-color="#e9a64c"/><stop offset="1" stop-color="#8a4f22"/></radialGradient>
-  <radialGradient id="pool" cx="50%" cy="0%" r="100%"><stop offset="0" stop-color="#ffcf7a" stop-opacity="0.45"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient>
-  <radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffd58a" stop-opacity="0.55"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></radialGradient>
-  <filter id="glow" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  <pattern id="bricks" width="48" height="24" patternUnits="userSpaceOnUse"><path d="M0 0h48M0 12h48M24 0v12M0 12v12M48 12v12" stroke="#4a362b" stroke-width="1.5" fill="none" opacity="0.55"/></pattern>
-  <clipPath id="winL"><rect x="96" y="250" width="300" height="200" rx="8"/></clipPath>
-  <clipPath id="winR"><rect x="644" y="250" width="220" height="200" rx="8"/></clipPath>
+  <!-- brick: varied tones, offset courses, dark mortar -->
+  <pattern id="bricks" width="64" height="32" patternUnits="userSpaceOnUse">
+    <rect width="64" height="32" fill="#2a1c16"/>
+    <rect x="1" y="1" width="30" height="14" rx="1" fill="#5b3526"/>
+    <rect x="33" y="1" width="30" height="14" rx="1" fill="#4e2e22"/>
+    <rect x="-15" y="17" width="30" height="14" rx="1" fill="#55311f"/>
+    <rect x="17" y="17" width="30" height="14" rx="1" fill="#603a2a"/>
+    <rect x="49" y="17" width="30" height="14" rx="1" fill="#4a2b1f"/>
+    <path d="M1 2h30M33 2h30M17 18h30" stroke="#7a4a35" stroke-width="1" opacity="0.5"/>
+  </pattern>
+  <radialGradient id="wallLight" cx="50%" cy="58%" r="70%"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="0.7" stop-color="#000" stop-opacity="0.35"/><stop offset="1" stop-color="#000" stop-opacity="0.8"/></radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffc56b" stop-opacity="0.5"/><stop offset="1" stop-color="#ffc56b" stop-opacity="0"/></radialGradient>
+  <linearGradient id="room" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4520"/><stop offset="0.35" stop-color="#d88f43"/><stop offset="0.7" stop-color="#f2b96a"/><stop offset="1" stop-color="#6b3a1a"/></linearGradient>
+  <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff1cf"/><stop offset="0.3" stop-color="#ffd58a" stop-opacity="0.8"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></radialGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.42" stop-color="#fff" stop-opacity="0"/><stop offset="0.47" stop-color="#fff" stop-opacity="0.16"/><stop offset="0.53" stop-color="#fff" stop-opacity="0.05"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/><stop offset="0.72" stop-color="#fff" stop-opacity="0.09"/><stop offset="0.76" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1f1410"/><stop offset="0.5" stop-color="#2e1d15"/><stop offset="1" stop-color="#1a110d"/></linearGradient>
+  <linearGradient id="fold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.35"/><stop offset="0.35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.25"/></linearGradient>
+  <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+  <linearGradient id="step" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b302a"/><stop offset="1" stop-color="#15100d"/></linearGradient>
+  <filter id="neonGlow" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="soft"><feGaussianBlur stdDeviation="3.5"/></filter>
+  <filter id="softer" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+  <clipPath id="winL"><rect x="84" y="246" width="296" height="214"/></clipPath>
+  <clipPath id="winR"><rect x="660" y="246" width="216" height="214"/></clipPath>
+  <clipPath id="doorGlass"><rect x="458" y="270" width="124" height="128" rx="62"/></clipPath>
 </defs>
 
-<!-- night -->
-<rect width="960" height="600" fill="url(#sky)"/>
-<g fill="#f3e6cf"><circle cx="70" cy="40" r="1.6"/><circle cx="190" cy="22" r="1.2"/><circle cx="330" cy="54" r="1.4"/><circle cx="610" cy="30" r="1.2"/><circle cx="760" cy="48" r="1.6"/><circle cx="900" cy="24" r="1.2"/><circle cx="470" cy="16" r="1"/></g>
-<circle cx="860" cy="70" r="26" fill="#f3e6cf" opacity="0.9"/><circle cx="872" cy="62" r="24" fill="#0d0b14"/>
+<!-- wall -->
+<rect width="960" height="560" fill="url(#bricks)"/>
+<rect width="960" height="560" fill="url(#wallLight)"/>
+<rect x="0" y="0" width="960" height="26" fill="#1b1411"/>
+<rect x="0" y="476" width="960" height="44" fill="#2a2420"/>
+<rect x="0" y="476" width="960" height="3" fill="#4b3f37"/>
 
-<!-- building -->
-<rect x="40" y="96" width="880" height="444" rx="6" fill="url(#wall)"/>
-<rect x="40" y="96" width="880" height="444" rx="6" fill="url(#bricks)"/>
-<rect x="40" y="96" width="880" height="14" fill="#1b1512"/>
-
-<!-- neon sign -->
-<ellipse cx="480" cy="146" rx="250" ry="56" fill="url(#halo)"/>
-<rect x="290" y="112" width="380" height="68" rx="14" fill="#171412" stroke="#5a4232" stroke-width="3"/>
-<g class="neon" filter="url(#glow)">
-  <text x="480" y="160" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-weight="700" font-size="40" fill="#ffd58a" textLength="300" lengthAdjust="spacingAndGlyphs">Café Licorne</text>
+<!-- sconces and their light on the bricks -->
+<g filter="url(#softer)" opacity="0.8">
+  <path d="M34 276L-30 470h128z" fill="#ffcf7a" opacity="0.28"/>
+  <path d="M926 276L862 470h128z" fill="#ffcf7a" opacity="0.28"/>
+  <circle cx="34" cy="276" r="26" fill="#ffcf7a" opacity="0.35"/>
+  <circle cx="926" cy="276" r="26" fill="#ffcf7a" opacity="0.35"/>
 </g>
-<path d="M300 128l-20-24M660 128l20-24" stroke="#5a4232" stroke-width="3"/>
+<g fill="#151010"><rect x="26" y="250" width="16" height="6" rx="2"/><path d="M24 256h20l-4 22h-12z"/><rect x="918" y="250" width="16" height="6" rx="2"/><path d="M916 256h20l-4 22h-12z"/></g>
+<circle cx="34" cy="276" r="5" fill="#fff1cf"/><circle cx="926" cy="276" r="5" fill="#fff1cf"/>
 
-<!-- awning -->
-<path d="M70 194h820l-26 46H96z" fill="#d99a45"/>
-<g fill="#f3e6cf"><path d="M118 194h44l-6 46h-44z"/><path d="M222 194h44l-4 46h-44z"/><path d="M326 194h44l-2 46h-44z"/><path d="M430 194h44v46h-44z"/><path d="M534 194h44l2 46h-44z"/><path d="M638 194h44l4 46h-44z"/><path d="M742 194h44l6 46h-44z"/></g>
-<path d="M96 240q13 14 26 0t26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0" fill="#c88735"/>
-
-<!-- string lights -->
-<path d="M70 196q205 40 410 0t410 0" fill="none" stroke="#1b1512" stroke-width="2"/>
-<g fill="#ffd58a">
-  <circle class="bulb" cx="110" cy="204" r="5"/><circle class="bulb" cx="160" cy="210" r="5"/><circle class="bulb" cx="210" cy="214" r="5"/><circle class="bulb" cx="260" cy="216" r="5"/><circle class="bulb" cx="310" cy="216" r="5"/><circle class="bulb" cx="360" cy="213" r="5"/><circle class="bulb" cx="410" cy="208" r="5"/><circle class="bulb" cx="460" cy="201" r="5"/>
-  <circle class="bulb" cx="510" cy="201" r="5"/><circle class="bulb" cx="560" cy="208" r="5"/><circle class="bulb" cx="610" cy="213" r="5"/><circle class="bulb" cx="660" cy="216" r="5"/><circle class="bulb" cx="710" cy="216" r="5"/><circle class="bulb" cx="760" cy="214" r="5"/><circle class="bulb" cx="810" cy="210" r="5"/><circle class="bulb" cx="860" cy="204" r="5"/>
+<!-- neon sign on a dark board -->
+<ellipse cx="480" cy="72" rx="300" ry="64" fill="url(#halo)"/>
+<path d="M314 40l-24-14M646 40l24-14" stroke="#151010" stroke-width="4"/>
+<rect x="300" y="36" width="360" height="74" rx="8" fill="#120d0b" stroke="#3a2c24" stroke-width="3"/>
+<g class="neon" filter="url(#neonGlow)">
+  <text x="480" y="88" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-weight="700" font-size="42" fill="#ffb54d" fill-opacity="0.35" stroke="#ffd58a" stroke-width="2.2" textLength="290" lengthAdjust="spacingAndGlyphs">Café Licorne</text>
 </g>
 
-<!-- left window: the room inside -->
-<rect x="88" y="242" width="316" height="216" rx="10" fill="#1b1512"/>
+<!-- awning: striped canvas, folds and its shadow on the wall -->
+<rect x="64" y="226" width="832" height="26" fill="url(#shade)"/>
+<path d="M60 130h840l-28 92H88z" fill="#c9852f"/>
+<g fill="#efe2c8"><path d="M116 130h48l-7 92h-46z"/><path d="M220 130h48l-5 92h-46z"/><path d="M324 130h48l-3 92h-46z"/><path d="M428 130h48l-1 92h-46z"/><path d="M532 130h48l1 92h-46z"/><path d="M636 130h48l3 92h-46z"/><path d="M740 130h48l5 92h-46z"/><path d="M844 130h30l-3 92h-26z"/></g>
+<path d="M60 130h840l-28 92H88z" fill="url(#fold)"/>
+<path d="M88 222q13 16 26 0t26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0" fill="#a86a22"/>
+<path d="M60 130h840" stroke="#151010" stroke-width="6"/>
+
+<!-- LEFT WINDOW: the room, seen through glass -->
+<rect x="72" y="236" width="320" height="236" fill="url(#wood)"/>
 <g clip-path="url(#winL)">
-  <rect x="96" y="250" width="300" height="200" fill="url(#room)"/>
-  <!-- hanging lamps -->
-  <path d="M170 250v34M320 250v26" stroke="#30231d" stroke-width="2"/>
-  <path d="M156 284h28l-6 12h-16z" fill="#30231d"/><circle cx="170" cy="300" r="7" fill="#fff4d6"/>
-  <path d="M306 276h28l-6 12h-16z" fill="#30231d"/><circle cx="320" cy="292" r="7" fill="#fff4d6"/>
-  <!-- shelves and bottles -->
-  <path d="M220 314h150" stroke="#5a3a22" stroke-width="4"/>
-  <g fill="#5a3a22"><rect x="232" y="290" width="10" height="24" rx="3"/><rect x="250" y="296" width="10" height="18" rx="3"/><rect x="268" y="286" width="10" height="28" rx="3"/><rect x="338" y="294" width="12" height="20" rx="3"/></g>
-  <!-- counter, cups, plant -->
-  <rect x="96" y="398" width="300" height="52" fill="#4a2f1c"/>
-  <rect x="96" y="394" width="300" height="8" fill="#6b4428"/>
-  <g fill="#f3e6cf"><rect x="138" y="372" width="28" height="22" rx="4"/><rect x="194" y="378" width="22" height="16" rx="4"/></g>
-  <path d="M166 378h5a5 5 0 0 1 0 10h-5" fill="none" stroke="#f3e6cf" stroke-width="3"/>
-  <path class="steam" d="M146 366c-4-6 4-9 0-15" stroke="#fff4d6" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  <path class="steam" d="M157 366c-4-6 4-9 0-15" stroke="#fff4d6" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  <path d="M330 394c-2-16 0-26 6-34M330 394c-10-10-16-20-14-30M330 394c8-8 18-14 26-14" stroke="#3f7f52" stroke-width="5" fill="none" stroke-linecap="round"/>
-  <rect x="318" y="384" width="24" height="12" rx="2" fill="#8a4f22"/>
+  <rect x="84" y="246" width="296" height="214" fill="url(#room)"/>
+  <g filter="url(#soft)">
+    <rect x="96" y="284" width="272" height="5" fill="#4a2a14"/>
+    <g fill="#4a2a14" opacity="0.85"><rect x="112" y="258" width="9" height="26" rx="3"/><rect x="128" y="264" width="9" height="20" rx="3"/><rect x="150" y="256" width="10" height="28" rx="3"/><rect x="300" y="262" width="10" height="22" rx="3"/><rect x="318" y="258" width="9" height="26" rx="3"/><rect x="340" y="266" width="12" height="18" rx="3"/></g>
+    <rect x="200" y="334" width="96" height="62" rx="6" fill="#3a2516"/>
+    <rect x="208" y="342" width="80" height="10" rx="3" fill="#c9b28c" opacity="0.7"/>
+    <rect x="222" y="368" width="12" height="18" fill="#1f140c"/><rect x="262" y="368" width="12" height="18" fill="#1f140c"/>
+    <rect x="84" y="396" width="296" height="64" fill="#3d2414"/>
+    <rect x="84" y="392" width="296" height="7" fill="#7a4a28"/>
+    <circle cx="128" cy="346" r="13" fill="#4a2a14" opacity="0.7"/><path d="M108 392c2-22 10-32 20-32s18 10 20 32z" fill="#4a2a14" opacity="0.7"/>
+  </g>
+  <path d="M150 246v40M330 246v30" stroke="#1f140c" stroke-width="2"/>
+  <path d="M136 286h28l-5 12h-18z" fill="#1f140c"/><path d="M316 276h28l-5 12h-18z" fill="#1f140c"/>
+  <circle cx="150" cy="304" r="26" fill="url(#lampGlow)"/><circle cx="330" cy="294" r="26" fill="url(#lampGlow)"/>
+  <rect x="320" y="376" width="22" height="17" rx="4" fill="#f3e6cf"/>
+  <path d="M342 380h4a4 4 0 0 1 0 8h-4" fill="none" stroke="#f3e6cf" stroke-width="2.5"/>
+  <path class="steam" d="M327 370c-3-5 3-8 0-13" stroke="#fff4d6" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <path class="steam" d="M335 370c-3-5 3-8 0-13" stroke="#fff4d6" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <rect x="84" y="246" width="296" height="214" fill="url(#glass)"/>
+  <rect x="84" y="246" width="296" height="30" fill="url(#shade)" opacity="0.6"/>
 </g>
-<path d="M96 326h300" stroke="#1b1512" stroke-width="4"/>
-<text x="224" y="356" text-anchor="middle" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="24" fill="#30231d" opacity="0.85" textLength="200" lengthAdjust="spacingAndGlyphs">espresso · chocolat licorne</text>
+<path d="M232 246v214M84 330h296" stroke="#1f140c" stroke-width="7"/>
+<text x="232" y="318" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-style="italic" font-weight="600" font-size="20" fill="#f6d28a" opacity="0.9" textLength="200" lengthAdjust="spacingAndGlyphs">Espresso · Chocolat licorne</text>
+<rect x="66" y="466" width="332" height="10" fill="#3a2c24"/>
 
-<!-- door -->
-<rect x="430" y="250" width="180" height="290" rx="6" fill="#1b1512"/>
-<rect x="442" y="262" width="156" height="278" rx="4" fill="#30231d" stroke="#8a6a4a" stroke-width="3"/>
-<rect x="462" y="280" width="116" height="120" rx="58" fill="#1e4d50"/>
-<rect x="462" y="280" width="116" height="120" rx="58" fill="url(#room)" opacity="0.35"/>
-<g transform="translate(-6 0)">
-  <path d="M496 392c-10-22-6-48 12-64-4 18-2 40 8 58z" fill="#b79ad1"/>
-  <path d="M500 392c-4-30 6-56 30-66 14-6 24 0 30 10l12 20c3 6-2 11-8 9l-14-4c-6 8-8 18-6 31z" fill="#55bfc0"/>
-  <path d="M518 330l-6-18 14 12z" fill="#55bfc0"/>
-  <path d="M532 326l20-38-8 42z" fill="#f6c878"/>
-  <circle cx="548" cy="342" r="3" fill="#1b1512"/>
+<!-- DOOR -->
+<rect x="440" y="244" width="160" height="232" fill="#140e0b"/>
+<rect x="448" y="252" width="144" height="224" fill="url(#wood)" stroke="#3a2416" stroke-width="2"/>
+<g clip-path="url(#doorGlass)">
+  <rect x="458" y="270" width="124" height="128" fill="url(#room)"/>
+  <g filter="url(#soft)"><circle cx="520" cy="300" r="20" fill="#fff1cf" opacity="0.6"/></g>
+  <g fill="#f3e6cf" opacity="0.85">
+    <path d="M498 392c-4-30 6-56 30-66 14-6 24 0 30 10l12 20c3 6-2 11-8 9l-14-4c-6 8-8 18-6 31z"/>
+    <path d="M516 330l-6-18 14 12z"/>
+    <path d="M530 326l20-38-8 42z"/>
+  </g>
+  <path d="M494 392c-10-22-6-48 12-64-4 18-2 40 8 58z" fill="#f3e6cf" opacity="0.55"/>
+  <circle cx="546" cy="342" r="3" fill="#3a2416"/>
+  <rect x="458" y="270" width="124" height="128" fill="url(#glass)"/>
 </g>
-<circle cx="580" cy="440" r="6" fill="#d99a45"/>
-<!-- « Bientôt ouvert » sign hanging on the door -->
-<path d="M486 412l34-22 34 22" stroke="#c9b28c" stroke-width="2" fill="none"/>
-<rect x="472" y="410" width="96" height="42" rx="6" fill="#f3e6cf" stroke="#b2483b" stroke-width="2"/>
-<text x="520" y="438" text-anchor="middle" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="700" font-size="20" fill="#b2483b" textLength="80" lengthAdjust="spacingAndGlyphs">Bientôt ouvert</text>
+<rect x="458" y="270" width="124" height="128" rx="62" fill="none" stroke="#1f140c" stroke-width="5"/>
+<rect x="470" y="414" width="100" height="48" rx="3" fill="none" stroke="#3a2416" stroke-width="3"/>
+<rect x="572" y="400" width="7" height="30" rx="3" fill="#c99a4a"/>
+<path d="M496 372l24-24 24 24" stroke="#c9b28c" stroke-width="1.5" fill="none"/>
+<g transform="rotate(-3 520 392)">
+  <rect x="470" y="370" width="100" height="40" rx="4" fill="#f3e6cf"/>
+  <rect x="474" y="374" width="92" height="32" rx="3" fill="none" stroke="#b2483b" stroke-width="1.5"/>
+  <text x="520" y="396" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-weight="700" font-size="16" fill="#b2483b" textLength="80" lengthAdjust="spacingAndGlyphs">Bientôt ouvert</text>
+</g>
+<rect x="432" y="474" width="176" height="10" fill="#3a2c24"/>
 
-<!-- right window: the case board -->
-<rect x="636" y="242" width="236" height="216" rx="10" fill="#1b1512"/>
+<!-- RIGHT WINDOW: the case board seen through the glass -->
+<rect x="648" y="236" width="240" height="236" fill="url(#wood)"/>
 <g clip-path="url(#winR)">
-  <rect x="644" y="250" width="220" height="200" fill="url(#room)" opacity="0.92"/>
-  <rect x="664" y="272" width="180" height="130" rx="4" fill="#7a5233"/>
-  <g transform="rotate(-5 700 316)"><rect x="676" y="284" width="62" height="74" rx="3" fill="#fffaf0"/><circle cx="707" cy="312" r="14" fill="#55bfc0"/><path d="M693 346h28" stroke="#30231d" stroke-width="3"/></g>
-  <g transform="rotate(4 790 320)"><rect x="756" y="290" width="70" height="34" rx="2" fill="#f6e27a"/><text x="791" y="313" text-anchor="middle" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="700" font-size="18" fill="#30231d" textLength="52" lengthAdjust="spacingAndGlyphs">Nova ?!</text></g>
-  <path d="M738 322L760 306M707 358l60 22" stroke="#b2483b" stroke-width="2.5"/>
-  <rect x="752" y="360" width="64" height="30" rx="2" fill="#fffaf0" transform="rotate(-3 784 375)"/>
+  <rect x="660" y="246" width="216" height="214" fill="url(#room)"/>
+  <circle cx="830" cy="272" r="30" fill="url(#lampGlow)"/>
+  <g filter="url(#soft)" opacity="0.9"><rect x="660" y="406" width="216" height="64" fill="#3d2414"/></g>
+  <rect x="680" y="290" width="168" height="112" rx="2" fill="#6e4a2e"/>
+  <rect x="680" y="290" width="168" height="112" rx="2" fill="none" stroke="#3a2416" stroke-width="4"/>
+  <g transform="rotate(-5 716 330)"><rect x="690" y="300" width="54" height="64" rx="2" fill="#fffaf0"/><circle cx="717" cy="324" r="12" fill="#55bfc0" opacity="0.9"/><path d="M704 352h26" stroke="#30231d" stroke-width="2.5"/></g>
+  <g transform="rotate(4 800 318)"><rect x="766" y="302" width="70" height="32" rx="1" fill="#f6e27a"/><text x="801" y="324" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-weight="700" font-size="16" fill="#30231d" textLength="54" lengthAdjust="spacingAndGlyphs">Nova ?!</text></g>
+  <rect x="764" y="350" width="62" height="34" rx="1" fill="#fffaf0" transform="rotate(-3 795 367)"/>
+  <path d="M744 330L768 318M720 364l50 6" stroke="#b2483b" stroke-width="2"/>
+  <circle cx="768" cy="318" r="3" fill="#b2483b"/><circle cx="744" cy="330" r="3" fill="#b2483b"/>
+  <rect x="660" y="246" width="216" height="214" fill="url(#glass)"/>
+  <rect x="660" y="246" width="216" height="30" fill="url(#shade)" opacity="0.6"/>
 </g>
+<rect x="642" y="466" width="252" height="10" fill="#3a2c24"/>
 
-<!-- wanted poster on the wall -->
-<g transform="rotate(-6 210 500)">
-  <rect x="160" y="474" width="104" height="54" rx="3" fill="#f3e6cf"/>
-  <text x="212" y="496" text-anchor="middle" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="700" font-size="17" fill="#b2483b" textLength="60" lengthAdjust="spacingAndGlyphs">AVIS DE</text>
-  <text x="212" y="518" text-anchor="middle" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="700" font-size="17" fill="#b2483b" textLength="84" lengthAdjust="spacingAndGlyphs">RECHERCHE</text>
+<!-- threshold step and the light spilling onto it -->
+<rect x="0" y="520" width="960" height="40" fill="url(#step)"/>
+<g filter="url(#softer)">
+  <path d="M84 478h296l40 42H44z" fill="#ffc56b" opacity="0.22"/>
+  <path d="M660 478h216l40 42H620z" fill="#ffc56b" opacity="0.22"/>
+  <path d="M458 478h124l20 42H438z" fill="#ffc56b" opacity="0.16"/>
 </g>
-
-<!-- plants by the door -->
-<path d="M398 540c-6-30-2-48 10-62M398 540c-18-14-26-30-22-46M398 540c14-14 30-22 42-22" stroke="#3f7f52" stroke-width="7" fill="none" stroke-linecap="round"/>
-<rect x="380" y="512" width="38" height="30" rx="4" fill="#8a4f22"/>
-<path d="M650 540c-6-26 0-42 10-54M650 540c-16-12-22-26-18-40M650 540c12-12 26-18 36-18" stroke="#3f7f52" stroke-width="7" fill="none" stroke-linecap="round"/>
-<rect x="632" y="512" width="38" height="30" rx="4" fill="#8a4f22"/>
-
-<!-- pavement, light pooling from the café -->
-<rect x="0" y="540" width="960" height="60" fill="#1b1512"/>
-<rect x="0" y="540" width="960" height="4" fill="#5a4232"/>
-<ellipse cx="480" cy="548" rx="420" ry="44" fill="url(#pool)"/>
 </svg>

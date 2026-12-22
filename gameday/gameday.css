@@ -723,8 +723,9 @@ body:has(.gd-screen) .gd-theme--floating:hover, body:has(.gd-screen) .gd-theme--
 .gd-screen .gd-hero__caption { font-size: clamp(1.3rem, 1.8vw, 1.9rem); margin: 0; }
 .gd-hero__count { margin: 0.25rem 0 0; font-family: var(--gd-data); font-size: 1.1rem; color: var(--gd-muted); }
 .gd-hero__count:empty { display: none; }
-.gd-screen--lobby .gd-screen__board, .gd-screen--lobby .gd-screen__feed, .gd-screen--lobby .gd-screen__lulu { display: none; }
+.gd-screen--lobby .gd-screen__board, .gd-screen--lobby .gd-screen__feed, .gd-screen--lobby .gd-screen__lulu, .gd-screen--lobby .gd-screen__clock { display: none; }
 .gd-screen--lobby .gd-screen__side { grid-column: 1 / -1; align-items: center; }
+@media (min-width: 901px) { .gd-screen--lobby .gd-screen__kicker { grid-column: 3; } }
 .gd-screen--lobby .gd-screen__side:not(:has(.gd-screen__note:not([hidden]))) { display: none; }
 @media (max-width: 900px) {
   .gd-screen { grid-template-columns: 1fr; padding: 1.5rem 1rem 4.5rem; gap: 1.25rem; }
