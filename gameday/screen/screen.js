@@ -18,7 +18,7 @@ let lastRanks = new Map(); // teamId → rank at the previous change
 let moves = new Map(); // teamId → "up" | "down"
 const ui = {};
 const BLOCK_TITLE = "Enquête : chaque équipe à son rythme";
-const CAFE_ALT = "La façade du Café Licorne la nuit : enseigne au néon, guirlande lumineuse, vitrines éclairées et, sur la porte, la pancarte « Bientôt ouvert »";
+const CAFE_ALT = "La façade du Café Licorne le soir : enseigne au néon, store rayé, vitrines éclairées sur la salle et, sur la porte à la licorne, la pancarte « Bientôt ouvert »";
 const short = (label) => (label ?? "").split(" : ")[0];
 const EVENT_STAMP = { validated: "Étape validée", chapter: "Challenge ouvert", finished: "Nova ramenée" };
 
