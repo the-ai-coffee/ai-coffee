@@ -277,7 +277,6 @@ body.gd { font-size: 16px; line-height: 1.45; }
 .gd-gauge__ring { background: linear-gradient(0deg, color-mix(in srgb, var(--c) 45%, var(--gd-surface)) calc(var(--p) * 1%), var(--gd-surface-2) 0); }
 .gd-clock .gd-clock__label { color: inherit; }
 .gd-host .gd-stamp--honey { background: var(--gd-surface-2); color: var(--gd-text); }
-.gd-front__shop { filter: grayscale(0.7); }
 .gd-cer__step--1 .gd-cer__plinth { background: #f5c518; }
 .gd-cer__step--1 .gd-cer__medal { background: #14191a; color: #f5c518; }
 .gd-fete__card, .gd-fete__badge { box-shadow: none; }

@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-label="La façade du Café Licorne le soir : enseigne au néon, store rayé, appliques allumées, vitrines éclairées marquées « AI · COFFEE » et d’un sticker de grains de café, et porte vitrée à la licorne avec la pancarte « Bientôt ouvert »">
+<style>
+  .neon { animation: neon 7s steps(1) infinite; }
+  .steam { animation: steam 4s ease-in-out infinite; }
+  .steam + .steam { animation-delay: -2s; }
+  @keyframes neon { 0%, 71%, 73%, 75%, 100% { opacity: 1; } 72%, 74% { opacity: 0.5; } }
+  @keyframes steam { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: 0.7; } 100% { opacity: 0; transform: translateY(-16px); } }
+  @media (prefers-reduced-motion: reduce) { .neon, .steam { animation: none; } }
+</style>
+<defs>
+  <!-- brick: varied tones, offset courses, dark mortar -->
+  <pattern id="bricks" width="64" height="32" patternUnits="userSpaceOnUse">
+    <rect width="64" height="32" fill="#2a1c16"/>
+    <rect x="1" y="1" width="30" height="14" rx="1" fill="#5b3526"/>
+    <rect x="33" y="1" width="30" height="14" rx="1" fill="#4e2e22"/>
+    <rect x="-15" y="17" width="30" height="14" rx="1" fill="#55311f"/>
+    <rect x="17" y="17" width="30" height="14" rx="1" fill="#603a2a"/>
+    <rect x="49" y="17" width="30" height="14" rx="1" fill="#4a2b1f"/>
+    <path d="M1 2h30M33 2h30M17 18h30" stroke="#7a4a35" stroke-width="1" opacity="0.5"/>
+  </pattern>
+  <radialGradient id="wallLight" cx="50%" cy="58%" r="70%"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="0.7" stop-color="#000" stop-opacity="0.35"/><stop offset="1" stop-color="#000" stop-opacity="0.8"/></radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffc56b" stop-opacity="0.5"/><stop offset="1" stop-color="#ffc56b" stop-opacity="0"/></radialGradient>
+  <linearGradient id="room" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4520"/><stop offset="0.35" stop-color="#d88f43"/><stop offset="0.7" stop-color="#f2b96a"/><stop offset="1" stop-color="#6b3a1a"/></linearGradient>
+  <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff1cf"/><stop offset="0.3" stop-color="#ffd58a" stop-opacity="0.8"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></radialGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.42" stop-color="#fff" stop-opacity="0"/><stop offset="0.47" stop-color="#fff" stop-opacity="0.16"/><stop offset="0.53" stop-color="#fff" stop-opacity="0.05"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/><stop offset="0.72" stop-color="#fff" stop-opacity="0.09"/><stop offset="0.76" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="doorRoom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3018"/><stop offset="1" stop-color="#8a4f22"/></linearGradient>
+  <linearGradient id="gilt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0c2"/><stop offset="0.5" stop-color="#f0c766"/><stop offset="1" stop-color="#b8862e"/></linearGradient>
+  <linearGradient id="porcelain" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fffaf0"/><stop offset="0.6" stop-color="#f1e6d2"/><stop offset="1" stop-color="#c9b493"/></linearGradient>
+  <path id="arcL" d="M122 326Q232 282 342 326"/>
+  <g id="bean"><ellipse rx="13" ry="18" fill="#6b3a1a" stroke="#2a170c" stroke-width="2"/><ellipse cx="-4" cy="-6" rx="4" ry="7" fill="#9a5a2a" opacity="0.6"/><path d="M1-16c-7 9 7 15-1 32" stroke="#2a170c" stroke-width="3" fill="none" stroke-linecap="round"/></g>
+  <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1f1410"/><stop offset="0.5" stop-color="#2e1d15"/><stop offset="1" stop-color="#1a110d"/></linearGradient>
+  <linearGradient id="fold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.35"/><stop offset="0.35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.25"/></linearGradient>
+  <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+  <linearGradient id="step" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b302a"/><stop offset="1" stop-color="#15100d"/></linearGradient>
+  <filter id="neonGlow" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="behindGlass"><feGaussianBlur stdDeviation="0.7"/></filter>
+  <filter id="soft"><feGaussianBlur stdDeviation="3.5"/></filter>
+  <filter id="softer" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+  <clipPath id="winL"><rect x="84" y="246" width="296" height="214"/></clipPath>
+  <clipPath id="winR"><rect x="660" y="246" width="216" height="214"/></clipPath>
+  <clipPath id="doorGlass"><rect x="458" y="270" width="124" height="128" rx="62"/></clipPath>
+</defs>
+
+<!-- wall -->
+<rect width="960" height="560" fill="url(#bricks)"/>
+<rect width="960" height="560" fill="url(#wallLight)"/>
+<rect x="0" y="0" width="960" height="26" fill="#1b1411"/>
+<rect x="0" y="476" width="960" height="44" fill="#2a2420"/>
+<rect x="0" y="476" width="960" height="3" fill="#4b3f37"/>
+
+<!-- sconces and their light on the bricks -->
+<g filter="url(#softer)" opacity="0.45">
+  <path d="M34 276L-30 470h128z" fill="#ffcf7a" opacity="0.28"/>
+  <path d="M926 276L862 470h128z" fill="#ffcf7a" opacity="0.28"/>
+  <circle cx="34" cy="276" r="26" fill="#ffcf7a" opacity="0.35"/>
+  <circle cx="926" cy="276" r="26" fill="#ffcf7a" opacity="0.35"/>
+</g>
+<g fill="#151010"><rect x="26" y="250" width="16" height="6" rx="2"/><path d="M24 256h20l-4 22h-12z"/><rect x="918" y="250" width="16" height="6" rx="2"/><path d="M916 256h20l-4 22h-12z"/></g>
+<circle cx="34" cy="276" r="5" fill="#fff1cf"/><circle cx="926" cy="276" r="5" fill="#fff1cf"/>
+
+<!-- neon sign on a dark board -->
+<ellipse cx="480" cy="72" rx="260" ry="52" fill="url(#halo)" opacity="0.6"/>
+<path d="M314 40l-24-14M646 40l24-14" stroke="#151010" stroke-width="4"/>
+<rect x="300" y="36" width="360" height="74" rx="8" fill="#120d0b" stroke="#3a2c24" stroke-width="3"/>
+<g class="neon" filter="url(#neonGlow)">
+  <text x="480" y="88" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-weight="700" font-size="42" fill="#ffb54d" fill-opacity="0.35" stroke="#ffd58a" stroke-width="2.2" textLength="290" lengthAdjust="spacingAndGlyphs">Café Licorne</text>
+</g>
+
+<!-- awning: striped canvas, folds and its shadow on the wall -->
+<rect x="64" y="226" width="832" height="26" fill="url(#shade)"/>
+<path d="M60 130h840l-28 92H88z" fill="#c9852f"/>
+<g fill="#efe2c8"><path d="M116 130h48l-7 92h-46z"/><path d="M220 130h48l-5 92h-46z"/><path d="M324 130h48l-3 92h-46z"/><path d="M428 130h48l-1 92h-46z"/><path d="M532 130h48l1 92h-46z"/><path d="M636 130h48l3 92h-46z"/><path d="M740 130h48l5 92h-46z"/><path d="M844 130h30l-3 92h-26z"/></g>
+<path d="M60 130h840l-28 92H88z" fill="url(#fold)"/>
+<path d="M88 222q13 16 26 0t26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0 26 0" fill="#a86a22"/>
+<path d="M60 130h840" stroke="#151010" stroke-width="6"/>
+
+<!-- LEFT WINDOW: the room, seen through glass -->
+<rect x="72" y="236" width="320" height="236" fill="url(#wood)"/>
+<g clip-path="url(#winL)">
+  <rect x="84" y="246" width="296" height="214" fill="url(#room)"/>
+  <g filter="url(#soft)">
+    <rect x="96" y="284" width="272" height="5" fill="#4a2a14"/>
+    <g fill="#4a2a14" opacity="0.85"><rect x="112" y="258" width="9" height="26" rx="3"/><rect x="128" y="264" width="9" height="20" rx="3"/><rect x="150" y="256" width="10" height="28" rx="3"/><rect x="300" y="262" width="10" height="22" rx="3"/><rect x="318" y="258" width="9" height="26" rx="3"/><rect x="340" y="266" width="12" height="18" rx="3"/></g>
+    <rect x="200" y="334" width="96" height="62" rx="6" fill="#3a2516"/>
+    <rect x="208" y="342" width="80" height="10" rx="3" fill="#c9b28c" opacity="0.7"/>
+    <rect x="222" y="368" width="12" height="18" fill="#1f140c"/><rect x="262" y="368" width="12" height="18" fill="#1f140c"/>
+    <rect x="84" y="396" width="296" height="64" fill="#3d2414"/>
+    <rect x="84" y="392" width="296" height="7" fill="#7a4a28"/>
+    <circle cx="128" cy="346" r="13" fill="#4a2a14" opacity="0.7"/><path d="M108 392c2-22 10-32 20-32s18 10 20 32z" fill="#4a2a14" opacity="0.7"/>
+  </g>
+  <path d="M150 246v40M330 246v30" stroke="#1f140c" stroke-width="2"/>
+  <path d="M136 286h28l-5 12h-18z" fill="#1f140c"/><path d="M316 276h28l-5 12h-18z" fill="#1f140c"/>
+  <circle cx="150" cy="304" r="26" fill="url(#lampGlow)"/><circle cx="330" cy="294" r="26" fill="url(#lampGlow)"/>
+  <g filter="url(#behindGlass)" opacity="0.82">
+  <ellipse cx="331" cy="393" rx="20" ry="4.5" fill="#d9c8a8"/>
+  <ellipse cx="331" cy="392" rx="20" ry="4" fill="url(#porcelain)"/>
+  <path d="M318 372h26l-2.5 14c-1 4.5-4.5 6.5-10.5 6.5s-9.5-2-10.5-6.5z" fill="url(#porcelain)" stroke="#a8916e" stroke-width="0.8"/>
+  <path d="M343.5 375.5c6-1 8.5 2 7.5 5.5s-4.5 5-9 4.5" fill="none" stroke="#efe4cf" stroke-width="2.6" stroke-linecap="round"/>
+  <ellipse cx="331" cy="372" rx="13" ry="2.6" fill="#3a1f0e"/>
+  <ellipse cx="329" cy="371.6" rx="6" ry="1" fill="#8a5a32" opacity="0.8"/>
+  <path d="M321.5 375l1.6 10" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>
+  <path class="steam" d="M327 366c-3-5 3-8 0-13" stroke="#fff4d6" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <path class="steam" d="M335 366c-3-5 3-8 0-13" stroke="#fff4d6" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
+  </g>
+  <rect x="84" y="246" width="296" height="214" fill="url(#glass)"/>
+  <rect x="84" y="246" width="296" height="30" fill="url(#shade)" opacity="0.6"/>
+</g>
+<path d="M84 280h296" stroke="#1f140c" stroke-width="7"/>
+<g font-family="Georgia, 'Times New Roman', serif" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#2a170c" stroke-linejoin="round" fill="url(#gilt)">
+  <text font-size="34" stroke-width="3.5"><textPath href="#arcL" startOffset="50%" textLength="206" lengthAdjust="spacingAndGlyphs">AI · COFFEE</textPath></text>
+</g>
+<path d="M176 340h40M248 340h40" stroke="#e7b960" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M225 340l7-3.5 7 3.5-7 3.5z" fill="#e7b960"/>
+<rect x="66" y="466" width="332" height="10" fill="#3a2c24"/>
+
+<!-- DOOR -->
+<rect x="440" y="244" width="160" height="232" fill="#140e0b"/>
+<rect x="448" y="252" width="144" height="224" fill="url(#wood)" stroke="#3a2416" stroke-width="2"/>
+<g clip-path="url(#doorGlass)">
+  <rect x="458" y="270" width="124" height="128" fill="url(#doorRoom)"/>
+  <g fill="#fbf3e2" stroke="#2a170c" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M498 392c-4-30 6-56 30-66 14-6 24 0 30 10l12 20c3 6-2 11-8 9l-14-4c-6 8-8 18-6 31z"/>
+    <path d="M516 330l-6-18 14 12z"/>
+    <path d="M530 326l20-38-8 42z"/>
+  </g>
+  <path d="M494 392c-10-22-6-48 12-64-4 18-2 40 8 58z" fill="#f6d28a" stroke="#2a170c" stroke-width="1.5"/>
+  <circle cx="546" cy="342" r="3.2" fill="#2a170c"/>
+  <rect x="458" y="270" width="124" height="128" fill="url(#glass)"/>
+</g>
+<rect x="458" y="270" width="124" height="128" rx="62" fill="none" stroke="#1f140c" stroke-width="5"/>
+<rect x="470" y="414" width="100" height="48" rx="3" fill="none" stroke="#3a2416" stroke-width="3"/>
+<rect x="572" y="400" width="7" height="30" rx="3" fill="#c99a4a"/>
+<g transform="rotate(-3 520 392)">
+  <rect x="470" y="370" width="100" height="40" rx="4" fill="#f3e6cf"/>
+  <rect x="474" y="374" width="92" height="32" rx="3" fill="none" stroke="#b2483b" stroke-width="1.5"/>
+  <text x="520" y="396" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-weight="700" font-size="16" fill="#b2483b" textLength="80" lengthAdjust="spacingAndGlyphs">Bientôt ouvert</text>
+</g>
+<rect x="432" y="474" width="176" height="10" fill="#3a2c24"/>
+
+<!-- RIGHT WINDOW: tables and a customer -->
+<rect x="648" y="236" width="240" height="236" fill="url(#wood)"/>
+<g clip-path="url(#winR)">
+  <rect x="660" y="246" width="216" height="214" fill="url(#room)"/>
+  <circle cx="830" cy="272" r="30" fill="url(#lampGlow)"/>
+  <g filter="url(#soft)" opacity="0.9"><rect x="660" y="406" width="216" height="64" fill="#3d2414"/></g>
+  <g filter="url(#soft)">
+    <rect x="672" y="300" width="192" height="5" fill="#4a2a14"/>
+    <g fill="#4a2a14" opacity="0.85"><rect x="690" y="276" width="9" height="24" rx="3"/><rect x="706" y="282" width="9" height="18" rx="3"/><rect x="726" y="274" width="10" height="26" rx="3"/></g>
+    <ellipse cx="720" cy="378" rx="34" ry="6" fill="#4a2a14"/><rect x="717" y="380" width="6" height="30" fill="#3a2516"/>
+    <ellipse cx="820" cy="384" rx="30" ry="5" fill="#4a2a14"/><rect x="817" y="386" width="6" height="26" fill="#3a2516"/>
+    <path d="M676 410v-44h12v26h14v18zM852 412v-40h-12v24h-14v16z" fill="#3a2516"/>
+    <circle cx="790" cy="338" r="12" fill="#4a2a14" opacity="0.7"/><path d="M772 380c2-20 9-30 18-30s16 10 18 30z" fill="#4a2a14" opacity="0.7"/>
+  </g>
+  <g filter="url(#behindGlass)" opacity="0.82">
+  <ellipse cx="716" cy="375" rx="10" ry="2.4" fill="#e4d6ba"/>
+  <path d="M709 365h14l-1.4 7.5c-.6 2.4-2.6 3.4-5.6 3.4s-5-1-5.6-3.4z" fill="url(#porcelain)"/>
+  <path d="M722.5 367c3.4-.5 4.6 1.2 4 3s-2.4 2.6-4.8 2.3" fill="none" stroke="#efe4cf" stroke-width="1.6"/>
+  <ellipse cx="716" cy="365" rx="7" ry="1.4" fill="#3a1f0e"/>
+  </g>
+  <rect x="660" y="246" width="216" height="214" fill="url(#glass)"/>
+  <rect x="660" y="246" width="216" height="30" fill="url(#shade)" opacity="0.6"/>
+</g>
+<g transform="translate(768 352) rotate(-8)">
+  <circle r="58" fill="#f3e6cf" stroke="#2a170c" stroke-width="3"/>
+  <circle r="50" fill="none" stroke="#b8862e" stroke-width="1.6" stroke-dasharray="4 4"/>
+  <use href="#bean" transform="translate(-18 -10) rotate(-30)"/>
+  <use href="#bean" transform="translate(18 -12) rotate(25)"/>
+  <use href="#bean" transform="translate(0 20) rotate(85)"/>
+  <path d="M-40-30a52 52 0 0 1 30-20" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.6"/>
+</g>
+<rect x="642" y="466" width="252" height="10" fill="#3a2c24"/>
+
+<!-- threshold step and the light spilling onto it -->
+<rect x="0" y="520" width="960" height="40" fill="url(#step)"/>
+<g filter="url(#softer)">
+  <path d="M84 478h296l40 42H44z" fill="#ffc56b" opacity="0.08"/>
+  <path d="M660 478h216l40 42H620z" fill="#ffc56b" opacity="0.08"/>
+  <path d="M458 478h124l20 42H438z" fill="#ffc56b" opacity="0.05"/>
+</g>
+</svg>

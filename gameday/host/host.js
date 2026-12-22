@@ -148,8 +148,15 @@ function renderHead() {
   const live = st.status === "running" || st.status === "paused";
   const more = h(
     "button",
-    { class: "gd-btn gd-btn--small gd-host__more-toggle", type: "button", "aria-expanded": String(moreOpen), "aria-controls": "gd-host-more", "aria-label": "Autres commandes", title: "Autres commandes", onclick: () => ((moreOpen = !moreOpen), renderHead()) },
+    { class: `gd-btn gd-btn--small gd-host__more-toggle${moreOpen ? " gd-btn--armed" : ""}`, type: "button", "aria-expanded": String(moreOpen), "aria-controls": "gd-host-more", title: "Classement, phases, enchaînement auto, thème", onclick: () => ((moreOpen = !moreOpen), renderHead()) },
     icon("more", { size: 18 }),
+    h("span", { class: "gd-host__more-label" }, "Réglages"),
+  );
+  // outside .gd-controls, which projection hides: the way out stays visible
+  const projectionBtn = h(
+    "button",
+    { class: `gd-btn gd-btn--small${projection ? " gd-btn--armed" : ""}`, "aria-pressed": String(projection), title: projection ? "Ou touche Échap" : "Masque réponses et boutons avant de partager l’écran", onclick: () => toggleProjection() },
+    projection ? "✕ Quitter la projection" : "Mode projection",
   );
   replace(
     ui.head,
@@ -177,9 +184,11 @@ function renderHead() {
           : null,
         live ? [h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: 120 }) }, "+2 min"), h("button", { class: "gd-btn", onclick: () => act("extend", { deltaSec: -60 }) }, "−1 min")] : null,
       ),
+      projectionBtn,
       more,
     ),
-    // settings: one line on a computer, behind « ⋯ » on a phone
+    auto && next && st.status === "running" ? h("p", { class: "gd-small gd-host__next" }, `Ensuite : ${next.label}, automatiquement`) : null,
+    // rarely used settings, folded behind « ⋯ Réglages »
     h(
       "div",
       { class: `gd-row-actions gd-host__more${moreOpen ? " gd-host__more--open" : ""}`, id: "gd-host-more" },
@@ -195,13 +204,6 @@ function renderHead() {
         ),
         themeToggle(),
       ),
-      // outside .gd-controls, which projection hides: the way out stays visible
-      h(
-        "button",
-        { class: `gd-btn gd-btn--small${projection ? " gd-btn--armed" : ""}`, "aria-pressed": String(projection), title: projection ? "Ou touche Échap" : "Masque réponses et boutons avant de partager l’écran", onclick: () => toggleProjection() },
-        projection ? "✕ Quitter la projection" : "Mode projection",
-      ),
-      auto && next && st.status === "running" ? h("p", { class: "gd-small gd-host__next" }, `Ensuite : ${next.label}, automatiquement`) : null,
     ),
     ui.status,
   );
@@ -212,7 +214,7 @@ function renderHead() {
 // button (see lib/launch.js), a second one launches. The armed phase id lives
 // outside the render, so the 2 s poll does not disarm it.
 let launchArmed = { phase: null, until: 0 };
-let moreOpen = false; // phone: the « ⋯ » settings row is open
+let moreOpen = false; // the « ⋯ Réglages » row is open
 function launchControl(st, next, auto) {
   const armed = launchArmed.phase === next.id && launchArmed.until > Date.now();
   const b = launchButton({ status: st.status, autoAdvance: auto, armed, nextLabel: next.label });
@@ -883,7 +885,7 @@ function renderTools() {
         },
         "Exporter (JSON, sans prénoms)",
       ),
-      h("button", { class: "gd-btn", onclick: () => confirm("Tout effacer : équipes, joueurs, messages, scores ?") && act("reset") }, "Réinitialiser la partie"),
+      h("button", { class: "gd-btn gd-btn--danger", onclick: () => confirm("Tout effacer : équipes, joueurs, messages, scores ?") && act("reset") }, "Réinitialiser la partie"),
     ),
   );
 }
