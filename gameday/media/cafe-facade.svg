@@ -23,6 +23,7 @@
   <linearGradient id="room" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4520"/><stop offset="0.35" stop-color="#d88f43"/><stop offset="0.7" stop-color="#f2b96a"/><stop offset="1" stop-color="#6b3a1a"/></linearGradient>
   <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff1cf"/><stop offset="0.3" stop-color="#ffd58a" stop-opacity="0.8"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></radialGradient>
   <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.42" stop-color="#fff" stop-opacity="0"/><stop offset="0.47" stop-color="#fff" stop-opacity="0.16"/><stop offset="0.53" stop-color="#fff" stop-opacity="0.05"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/><stop offset="0.72" stop-color="#fff" stop-opacity="0.09"/><stop offset="0.76" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="doorRoom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3018"/><stop offset="1" stop-color="#8a4f22"/></linearGradient>
   <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1f1410"/><stop offset="0.5" stop-color="#2e1d15"/><stop offset="1" stop-color="#1a110d"/></linearGradient>
   <linearGradient id="fold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.35"/><stop offset="0.35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.25"/></linearGradient>
   <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
@@ -43,7 +44,7 @@
 <rect x="0" y="476" width="960" height="3" fill="#4b3f37"/>
 
 <!-- sconces and their light on the bricks -->
-<g filter="url(#softer)" opacity="0.8">
+<g filter="url(#softer)" opacity="0.45">
   <path d="M34 276L-30 470h128z" fill="#ffcf7a" opacity="0.28"/>
   <path d="M926 276L862 470h128z" fill="#ffcf7a" opacity="0.28"/>
   <circle cx="34" cy="276" r="26" fill="#ffcf7a" opacity="0.35"/>
@@ -53,7 +54,7 @@
 <circle cx="34" cy="276" r="5" fill="#fff1cf"/><circle cx="926" cy="276" r="5" fill="#fff1cf"/>
 
 <!-- neon sign on a dark board -->
-<ellipse cx="480" cy="72" rx="300" ry="64" fill="url(#halo)"/>
+<ellipse cx="480" cy="72" rx="260" ry="52" fill="url(#halo)" opacity="0.6"/>
 <path d="M314 40l-24-14M646 40l24-14" stroke="#151010" stroke-width="4"/>
 <rect x="300" y="36" width="360" height="74" rx="8" fill="#120d0b" stroke="#3a2c24" stroke-width="3"/>
 <g class="neon" filter="url(#neonGlow)">
@@ -100,21 +101,19 @@
 <rect x="440" y="244" width="160" height="232" fill="#140e0b"/>
 <rect x="448" y="252" width="144" height="224" fill="url(#wood)" stroke="#3a2416" stroke-width="2"/>
 <g clip-path="url(#doorGlass)">
-  <rect x="458" y="270" width="124" height="128" fill="url(#room)"/>
-  <g filter="url(#soft)"><circle cx="520" cy="300" r="20" fill="#fff1cf" opacity="0.6"/></g>
-  <g fill="#f3e6cf" opacity="0.85">
+  <rect x="458" y="270" width="124" height="128" fill="url(#doorRoom)"/>
+  <g fill="#fbf3e2" stroke="#2a170c" stroke-width="1.5" stroke-linejoin="round">
     <path d="M498 392c-4-30 6-56 30-66 14-6 24 0 30 10l12 20c3 6-2 11-8 9l-14-4c-6 8-8 18-6 31z"/>
     <path d="M516 330l-6-18 14 12z"/>
     <path d="M530 326l20-38-8 42z"/>
   </g>
-  <path d="M494 392c-10-22-6-48 12-64-4 18-2 40 8 58z" fill="#f3e6cf" opacity="0.55"/>
-  <circle cx="546" cy="342" r="3" fill="#3a2416"/>
+  <path d="M494 392c-10-22-6-48 12-64-4 18-2 40 8 58z" fill="#f6d28a" stroke="#2a170c" stroke-width="1.5"/>
+  <circle cx="546" cy="342" r="3.2" fill="#2a170c"/>
   <rect x="458" y="270" width="124" height="128" fill="url(#glass)"/>
 </g>
 <rect x="458" y="270" width="124" height="128" rx="62" fill="none" stroke="#1f140c" stroke-width="5"/>
 <rect x="470" y="414" width="100" height="48" rx="3" fill="none" stroke="#3a2416" stroke-width="3"/>
 <rect x="572" y="400" width="7" height="30" rx="3" fill="#c99a4a"/>
-<path d="M496 372l24-24 24 24" stroke="#c9b28c" stroke-width="1.5" fill="none"/>
 <g transform="rotate(-3 520 392)">
   <rect x="470" y="370" width="100" height="40" rx="4" fill="#f3e6cf"/>
   <rect x="474" y="374" width="92" height="32" rx="3" fill="none" stroke="#b2483b" stroke-width="1.5"/>
@@ -143,8 +142,8 @@
 <!-- threshold step and the light spilling onto it -->
 <rect x="0" y="520" width="960" height="40" fill="url(#step)"/>
 <g filter="url(#softer)">
-  <path d="M84 478h296l40 42H44z" fill="#ffc56b" opacity="0.22"/>
-  <path d="M660 478h216l40 42H620z" fill="#ffc56b" opacity="0.22"/>
-  <path d="M458 478h124l20 42H438z" fill="#ffc56b" opacity="0.16"/>
+  <path d="M84 478h296l40 42H44z" fill="#ffc56b" opacity="0.08"/>
+  <path d="M660 478h216l40 42H620z" fill="#ffc56b" opacity="0.08"/>
+  <path d="M458 478h124l20 42H438z" fill="#ffc56b" opacity="0.05"/>
 </g>
 </svg>
